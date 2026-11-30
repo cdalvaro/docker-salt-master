@@ -90,7 +90,7 @@ docker run \
   --volume "${SCRIPT_PATH}/ldif:/ldif" \
   --env LDAP_READONLY_USER=true \
   --detach \
-  osixia/openldap
+  osixia/openldap:1.5.0
 sleep 10
 
 # Add user and group
