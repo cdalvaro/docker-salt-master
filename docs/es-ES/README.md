@@ -32,7 +32,7 @@ Para otros métodos de instalación de `salt-master`, por favor consulta la [gu�
 Todas las imágenes están disponibles en el [Registro de Contenedores de GitHub](https://github.com/cdalvaro/docker-salt-master/pkgs/container/docker-salt-master) y es el método recomendado para la instalación.
 
 ```sh
-docker pull ghcr.io/cdalvaro/docker-salt-master:3008.6
+docker pull ghcr.io/cdalvaro/docker-salt-master:3008.6_1
 ```
 
 También puedes obtener la imagen `latest`, que se construye a partir del repositorio `HEAD`.
@@ -54,7 +54,7 @@ Estas imágenes están también disponibles en:
 La versión LTS (Long Term Support) actual de Salt también está disponible mediante la etiqueta de versión explícita.
 
 ```sh
-docker pull ghcr.io/cdalvaro/docker-salt-master:3008.6
+docker pull ghcr.io/cdalvaro/docker-salt-master:3008.6_1
 ```
 
 También existen etiquetas específicas para las versiones LTS y STS:
@@ -68,13 +68,13 @@ También existen etiquetas específicas para las versiones LTS y STS:
 #### Tags Disponibles
 
 - `latest`
-- `3008.6`, `lts`
+- `3008.6_1`, `lts`
 - `3007.18`, `sts`
 
 Todas las versiones tienen su compañera con SaltGUI:
 
 - `latest-gui`
-- `3008.6-gui`, `lts-gui`
+- `3008.6_1-gui`, `lts-gui`
 - `3007.18-gui`, `sts-gui`
 
 ### Construir Desde la Fuente
@@ -148,6 +148,8 @@ docker run --name salt_master -d \
 ```
 
 Esta imagen incorpora soporte para reiniciar automáticamente `salt-master` cuando cambian los archivos de configuración. Esta opción está deshabilitada por defecto, pero puede habilitarse estableciendo la variable de entorno `SALT_RESTART_MASTER_ON_CONFIG_CHANGE` a `True`.
+
+Los cambios se detectan al momento mediante inotify y, además, los archivos de configuración se comprueban cada 30 segundos. Así se detectan también los cambios que inotify no notifica: un directorio de configuración detrás de un enlace simbólico que se sustituye (como hacen [git-sync](https://github.com/kubernetes/git-sync) o los ConfigMaps de Kubernetes) o un sistema de archivos en red (NFS, CephFS) modificado desde otro equipo. `salt-master` solo se reinicia cuando cambia el contenido de los archivos de configuración.
 
 ### Estados Personalizados
 

@@ -35,7 +35,7 @@ Automated builds of the image are available on
 the recommended method of installation.
 
 ```sh
-docker pull ghcr.io/cdalvaro/docker-salt-master:3008.6
+docker pull ghcr.io/cdalvaro/docker-salt-master:3008.6_1
 ```
 
 You can also pull the `latest` tag, which is built from the repository `HEAD`
@@ -57,7 +57,7 @@ These images are also available from:
 The current LTS (Long Term Support) Salt version is also available through the explicit version tag.
 
 ```sh
-docker pull ghcr.io/cdalvaro/docker-salt-master:3008.6
+docker pull ghcr.io/cdalvaro/docker-salt-master:3008.6_1
 ```
 
 There are also specific tags for LTS and STS versions:
@@ -71,13 +71,13 @@ There are also specific tags for LTS and STS versions:
 #### Available Tags
 
 - `latest`
-- `3008.6`, `lts`
+- `3008.6_1`, `lts`
 - `3007.18`, `sts`
 
 All versions have their SaltGUI counterparts:
 
 - `latest-gui`
-- `3008.6-gui`, `lts-gui`
+- `3008.6_1-gui`, `lts-gui`
 - `3007.18-gui`, `sts-gui`
 
 ### Build From Source
@@ -156,6 +156,12 @@ docker run --name salt_master -d \
 This image provides support for automatically restart `salt-master` when configuration files change.
 This support is disabled by default, but it can be enabled by setting the
 `SALT_RESTART_MASTER_ON_CONFIG_CHANGE` environment variable to `True`.
+
+Changes are detected right away through inotify, and the configuration files are also checked every 30 seconds.
+This catches the changes inotify does not report: a configuration directory behind a symlink that gets replaced
+(as [git-sync](https://github.com/kubernetes/git-sync) or Kubernetes ConfigMaps do),
+or a network filesystem (NFS, CephFS) modified from another host.
+`salt-master` is only restarted when the content of the configuration files changes.
 
 ### Custom States
 
