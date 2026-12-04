@@ -72,13 +72,13 @@ There are also specific tags for LTS and STS versions:
 
 - `latest`
 - `3008.6_1`, `lts`
-- `3007.18`, `sts`
+- `3007.18_1`, `sts`
 
 All versions have their SaltGUI counterparts:
 
 - `latest-gui`
 - `3008.6_1-gui`, `lts-gui`
-- `3007.18-gui`, `sts-gui`
+- `3007.18_1-gui`, `sts-gui`
 
 ### Build From Source
 

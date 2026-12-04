@@ -69,13 +69,13 @@ También existen etiquetas específicas para las versiones LTS y STS:
 
 - `latest`
 - `3008.6_1`, `lts`
-- `3007.18`, `sts`
+- `3007.18_1`, `sts`
 
 Todas las versiones tienen su compañera con SaltGUI:
 
 - `latest-gui`
 - `3008.6_1-gui`, `lts-gui`
-- `3007.18-gui`, `sts-gui`
+- `3007.18_1-gui`, `sts-gui`
 
 ### Construir Desde la Fuente
 
