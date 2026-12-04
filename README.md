@@ -1129,7 +1129,11 @@ external_auth:
       - "@runner"
       - "@wheel"
       - "@jobs"
+      - "@events"
 ```
+
+> [!NOTE]
+> Since Salt `3008.6` and `3007.18`, SaltGUI needs `@events` in its `external_auth` ACL to receive live events from the salt-api `/events` stream ([CVE-2026-41865](https://saltproject.io/blog/advisory-3006-31-3007-18-3008-6/#cve-2026-41865)).
 
 #### Run the Container
 
