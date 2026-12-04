@@ -4,12 +4,36 @@
 FUNCTIONS_FILE="${SALT_RUNTIME_DIR}/functions.sh"
 source "${FUNCTIONS_FILE}"
 
+# inotify alone misses some changes: it keeps watching the old directory when SALT_CONFS_DIR resolves through a
+# symlink that gets replaced (git-sync, Kubernetes ConfigMaps), and network filesystems (NFS, CephFS) do not report
+# changes made from other hosts. So the configuration is also checked every POLL_INTERVAL seconds, and salt-master is
+# only restarted when the content of the configuration files actually changes.
+POLL_INTERVAL=30
+
+#---  FUNCTION  -------------------------------------------------------------------------------------------------------
+#          NAME:  config_checksum
+#   DESCRIPTION:  Checksum of the configuration files, resolving SALT_CONFS_DIR again on every call.
+#                 Fails if the directory or any of its files cannot be read.
+#----------------------------------------------------------------------------------------------------------------------
+function config_checksum() {
+  find -L "${SALT_CONFS_DIR}/" -maxdepth 1 -type f -print0 | sort -z | xargs -0 -r sha256sum | sha256sum
+}
+
 log_info "Starting configuration reloader..."
 
+LAST_CHECKSUM="$(config_checksum)" || true
 while true; do
-  if inotifywait -qq --event modify,move,create,delete "${SALT_CONFS_DIR}"; then
-    log_info "Configuration changes detected. Reloading salt-master ..."
-    supervisorctl restart salt-master
-    log_info "Configuration reloaded."
-  fi
+  # Exit codes: 0 = local change, 2 = timeout, 1 = the directory cannot be watched (it is being replaced or the
+  # inotify limits are reached). In the latter case inotifywait returns at once, so wait before checking again.
+  inotifywait -qq --timeout "${POLL_INTERVAL}" --event modify,move,create,delete "${SALT_CONFS_DIR}" ||
+    [[ $? -eq 2 ]] || sleep "${POLL_INTERVAL}"
+
+  # Keep salt-master running if the configuration cannot be read right now.
+  CHECKSUM="$(config_checksum)" || continue
+  [[ "${CHECKSUM}" == "${LAST_CHECKSUM}" ]] && continue
+
+  log_info "Configuration changes detected. Reloading salt-master ..."
+  supervisorctl restart salt-master
+  log_info "Configuration reloaded."
+  LAST_CHECKSUM="${CHECKSUM}"
 done
