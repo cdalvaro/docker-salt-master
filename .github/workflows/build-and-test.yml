@@ -97,7 +97,7 @@ jobs:
 
       - name: Configure read-only AWS credentials
         if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-        uses: aws-actions/configure-aws-credentials@v6.3.1
+        uses: aws-actions/configure-aws-credentials@v6.3.2
         with:
           role-to-assume: ${{ vars.AWS_ECR_READ_ONLY_ROLE_ARN }}
           aws-region: us-east-1
@@ -174,7 +174,7 @@ jobs:
 
       - name: Configure read-only AWS credentials
         if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-        uses: aws-actions/configure-aws-credentials@v6.3.1
+        uses: aws-actions/configure-aws-credentials@v6.3.2
         with:
           role-to-assume: ${{ vars.AWS_ECR_READ_ONLY_ROLE_ARN }}
           aws-region: us-east-1
