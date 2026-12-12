@@ -90,6 +90,22 @@ log_info "Configuring ssh ..."
   echo "#   IdentityFile salt_ssh_key"
 } >>/etc/ssh/ssh_config
 
+# Install salt-exporter for Prometheus metrics
+if is_arm64; then
+  SALT_EXPORTER_ARCH=arm64
+  SALT_EXPORTER_TARGZ_SHA256="${SALT_EXPORTER_TARGZ_ARM64_SHA256}"
+else
+  SALT_EXPORTER_ARCH=amd64
+  SALT_EXPORTER_TARGZ_SHA256="${SALT_EXPORTER_TARGZ_AMD64_SHA256}"
+fi
+SALT_EXPORTER_TARGZ_FILE="salt-exporter_${SALT_EXPORTER_VERSION}_Linux_${SALT_EXPORTER_ARCH}.tar.gz"
+SALT_EXPORTER_TARGZ_URL="https://github.com/kpetremann/salt-exporter/releases/download/v${SALT_EXPORTER_VERSION}/${SALT_EXPORTER_TARGZ_FILE}"
+
+download "${SALT_EXPORTER_TARGZ_URL}" "${SALT_EXPORTER_TARGZ_FILE}"
+check_sha256 "${SALT_EXPORTER_TARGZ_FILE}" "${SALT_EXPORTER_TARGZ_SHA256}"
+extract "${SALT_EXPORTER_TARGZ_FILE}" -C /usr/local/bin salt-exporter
+rm -f "${SALT_EXPORTER_TARGZ_FILE}"
+
 # Configure logrotate
 log_info "Configuring logrotate ..."
 

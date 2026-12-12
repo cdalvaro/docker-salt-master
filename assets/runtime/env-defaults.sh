@@ -14,6 +14,11 @@ fi
 export SALT_API_CERT_CN=${SALT_API_CERT_CN:-localhost}
 export SALT_API_DISABLE_SSL=${SALT_API_DISABLE_SSL:-False}
 
+#####          Salt Exporter         #####
+export SALT_EXPORTER_ENABLED=${SALT_EXPORTER_ENABLED:-False}
+export SALT_EXPORTER_DIR=${SALT_EXPORTER_DIR:-${SALT_DATA_DIR}/salt-exporter}
+export SALT_EXPORTER_LOG_LEVEL=${SALT_EXPORTER_LOG_LEVEL:-warn}
+
 #####           Salt Minion          #####
 export SALT_MINION_ENABLED=${SALT_MINION_ENABLED:-False}
 export SALT_MINION_ID=${SALT_MINION_ID:-builtin.minion}

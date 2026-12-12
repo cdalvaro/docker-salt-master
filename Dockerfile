@@ -11,6 +11,10 @@ ENV SALT_VERSION=${SALT_VERSION}
 ARG IMAGE_REVISION="_2"
 ENV IMAGE_VERSION="${SALT_VERSION}${IMAGE_REVISION}"
 
+ENV SALT_EXPORTER_VERSION="0.14.0"
+ARG SALT_EXPORTER_TARGZ_ARM64_SHA256="50582f16b1e037b8ad51e8c580686be71c803961029205636ae4cb21d98cf893"
+ARG SALT_EXPORTER_TARGZ_AMD64_SHA256="b62d2001328bf915125da19837869557a2246c74c4834229589ec66e3e01dfc9"
+
 # SALT_USER, SALT_HOME and SALT_SHELL are also read by the Salt packages maintainer scripts during install.sh.
 # Do not rename or remove them: without SALT_HOME, the packages would move the salt user's home
 # to the onedir install directory (/opt/saltstack/salt).

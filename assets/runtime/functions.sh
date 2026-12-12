@@ -744,7 +744,7 @@ EOF
 priority=10
 directory=/tmp
 command=/usr/bin/salt-api
-user=${SALT_USER}
+user=%(ENV_SALT_USER)s
 autostart=true
 autorestart=true
 stopsignal=TERM
@@ -759,6 +759,43 @@ user=root
 autostart=true
 autorestart=true
 startsecs=1
+stdout_logfile=%(ENV_SALT_LOGS_DIR)s/supervisor/%(program_name)s.log
+stderr_logfile=%(ENV_SALT_LOGS_DIR)s/supervisor/%(program_name)s.log
+EOF
+
+}
+
+#---  FUNCTION  -------------------------------------------------------------------------------------------------------
+#          NAME:  configure_salt_exporter
+#   DESCRIPTION:  Configure salt-exporter if service is set to be enabled.
+#----------------------------------------------------------------------------------------------------------------------
+function configure_salt_exporter() {
+  [[ ${SALT_EXPORTER_ENABLED,,} == true ]] || return 0
+
+  SALT_EXPORTER_COMMAND_EXTRA_OPTS=(
+    -log-level
+    "%(ENV_SALT_EXPORTER_LOG_LEVEL)s"
+    -ipc-file
+    /var/run/salt/master/master_event_pub.ipc
+  )
+  if [[ -f "${SALT_EXPORTER_DIR}/config.yml" ]]; then
+    SALT_EXPORTER_COMMAND_EXTRA_OPTS+=(
+      -config-file
+      "%(ENV_SALT_EXPORTER_DIR)s/config.yml"
+    )
+  fi
+
+  # configure supervisord to start salt-exporter
+  cat >/etc/supervisor/conf.d/salt-exporter.conf <<EOF
+[program:salt-exporter]
+priority=10
+directory=/tmp
+command=/usr/local/bin/salt-exporter ${SALT_EXPORTER_COMMAND_EXTRA_OPTS[@]}
+environment=SALT_PKI_DIR="%(ENV_SALT_KEYS_DIR)s"
+user=%(ENV_SALT_USER)s
+autostart=true
+autorestart=true
+stopsignal=TERM
 stdout_logfile=%(ENV_SALT_LOGS_DIR)s/supervisor/%(program_name)s.log
 stderr_logfile=%(ENV_SALT_LOGS_DIR)s/supervisor/%(program_name)s.log
 EOF
@@ -1226,6 +1263,7 @@ function initialize_system() {
   configure_salt_ssh
   setup_salt_keys
   configure_salt_api
+  configure_salt_exporter
   configure_salt_minion
   configure_salt_formulas
   configure_config_reloader
