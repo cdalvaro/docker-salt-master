@@ -751,6 +751,82 @@ Keep in mind that:
 - You can ignore the `Could not auto detect file location for module ...` errors about legacy modules, like
   `singledispatch` or `ssl_match_hostname`.
 
+### Salt Exporter
+
+[`salt-exporter`](https://kpetremann.github.io/salt-exporter/) is a Prometheus exporter that builds metrics from Salt
+events: new jobs, minion responses, job duration or the result of highstates, among others.
+
+It is disabled by default. To enable it, set the environment variable `SALT_EXPORTER_ENABLED=True` and publish port
+`2112`, where `salt-exporter` serves the metrics (`http://<host>:2112/metrics`):
+
+```sh
+docker run --name salt_master --detach \
+    --publish 4505:4505 --publish 4506:4506 --publish 2112:2112 \
+    --env 'SALT_EXPORTER_ENABLED=True' \
+    --volume $(pwd)/roots/:/home/salt/data/srv/ \
+    --volume $(pwd)/keys/:/home/salt/data/keys/ \
+    --volume $(pwd)/logs/:/home/salt/data/logs/ \
+    ghcr.io/cdalvaro/docker-salt-master:latest
+```
+
+#### Salt Exporter Configuration
+
+`salt-exporter` works with its default configuration, but you can customize it with an optional `config.yml` file,
+inside a `salt-exporter/` directory. For example, to ignore jobs run with `test=True` or `mock=True`:
+
+```yml
+# salt-exporter/config.yml
+metrics:
+  global:
+    filters:
+      ignore-test: true
+      ignore-mock: true
+```
+
+Mount this directory into `/home/salt/data/salt-exporter/` (you can change this path with `SALT_EXPORTER_DIR`):
+
+```sh
+docker run --name salt_master --detach \
+    --publish 4505:4505 --publish 4506:4506 --publish 2112:2112 \
+    --env 'SALT_EXPORTER_ENABLED=True' \
+    --volume $(pwd)/roots/:/home/salt/data/srv/ \
+    --volume $(pwd)/keys/:/home/salt/data/keys/ \
+    --volume $(pwd)/logs/:/home/salt/data/logs/ \
+    --volume $(pwd)/salt-exporter/:/home/salt/data/salt-exporter/:ro \
+    ghcr.io/cdalvaro/docker-salt-master:latest
+```
+
+The file is read when the container starts. If you create or modify it, restart the container to apply the changes.
+
+All the available options are in the
+[`salt-exporter` configuration documentation](https://kpetremann.github.io/salt-exporter/salt-exporter/configuration/).
+
+> [!NOTE]
+> The image manages these `salt-exporter` parameters, so they have no effect if you define them in `config.yml`:
+>
+> - `log-level`: use the `SALT_EXPORTER_LOG_LEVEL` environment variable. The supported values are in the
+>   [`salt-exporter` documentation](https://kpetremann.github.io/salt-exporter/salt-exporter/configuration/#global-parameters).
+> - `ipc-file` and `pki-dir`: they point to the `salt-master` event bus and keys directory.
+>
+> If you change `listen-port` in `config.yml`, publish that port instead of `2112`.
+
+#### Prometheus
+
+Add the container as a target in the Prometheus configuration:
+
+```yml
+# prometheus.yml
+scrape_configs:
+  - job_name: salt-master
+    static_configs:
+      - targets:
+          - salt-master.example.com:2112
+```
+
+#### Grafana Dashboard
+
+<!-- TODO: Add Grafana dashboard -->
+
 ### Host Mapping
 
 By default, the container is configured to run `salt-master` as user and group `salt` with `uid` and `gid` `1000`. From
@@ -1195,6 +1271,9 @@ installation.
 | `SALT_API_USER_PASS`                                                                                                                  | `SALT_API_USER` password. Required if `SALT_API_ENABLED` is `True`, `SALT_API_USER` is not empty and `SALT_API_USER_PASS_FILE` is unset. _Unset_ by default.                                                                                                                                                                                                          |
 | `SALT_API_CERT_CN`                                                                                                                    | Common name in the request. Default: `localhost`.                                                                                                                                                                                                                                                                                                                     |
 | `SALT_API_DISABLE_SSL`                                                                                                                | Disable SSL for the Cherrypy server. **Warning!** When `True`, your salt authentication credentials will be sent in the clear. Default: `False`.                                                                                                                                                                                                                      |
+| [`SALT_EXPORTER_ENABLED`](https://kpetremann.github.io/salt-exporter/)                                                                | Enable `salt-exporter` service. Default: `False`.                                                                                                                                                                                                                                                                                                                     |
+| `SALT_EXPORTER_DIR`                                                                                                                   | Directory where the `config.yml` file for the `salt-exporter` configuration is looked for. Default: `/home/salt/data/salt-exporter`.                                                                                                                                                                                                                                  |
+| [`SALT_EXPORTER_LOG_LEVEL`](https://kpetremann.github.io/salt-exporter/salt-exporter/configuration/#global-parameters)                | The level of `salt-exporter` messages. One of 'debug', 'info', 'warn', 'error', 'fatal', 'panic', 'disabled'. Default: `warn`.                                                                                                                                                                                                                                        |
 | `SALT_MINION_ENABLED`                                                                                                                 | Enable `salt-minion` service. Default: `False`.                                                                                                                                                                                                                                                                                                                       |
 | `SALT_MINION_ID`                                                                                                                      | Set the id of the `salt-minion` service. Default: `builtin.minion`.                                                                                                                                                                                                                                                                                                   |
 | [`SALT_MASTER_SIGN_PUBKEY`](https://docs.saltproject.io/en/latest/ref/configuration/master.html#master-sign-pubkey)                   | Sign the master auth-replies with a cryptographic signature of the master's public key. Possible values: `True` or `False`. Default: `False`.                                                                                                                                                                                                                         |
@@ -1283,6 +1362,10 @@ Before you start making changes, read carefully the following notes in order to 
 Many thanks to:
 
 - [The SaltProject](https://saltproject.io) team for the excellent [salt](https://github.com/saltstack/salt) project.
+- [Erwin Dondorp](https://github.com/erwindon) for [SaltGUI](https://github.com/erwindon/SaltGUI), the web interface
+  included in the `-gui` images.
+- [Kevin Petremann](https://github.com/kpetremann) for [salt-exporter](https://github.com/kpetremann/salt-exporter),
+  the Prometheus exporter for Salt events.
 - [JetBrains](https://www.jetbrains.com) for their free [OpenSource](https://jb.gg/OpenSourceSupport) license.
 - [The Contributors](https://github.com/cdalvaro/docker-salt-master/graphs/contributors) for all the smart code and
   suggestions merged in the project.

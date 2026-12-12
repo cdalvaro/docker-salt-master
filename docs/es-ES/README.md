@@ -723,6 +723,85 @@ Ten en cuenta que:
 - Puedes ignorar los errores `Could not auto detect file location for module ...` sobre módulos antiguos, como
   `singledispatch` o `ssl_match_hostname`.
 
+### Salt Exporter
+
+[`salt-exporter`](https://kpetremann.github.io/salt-exporter/) es un _exporter_ de Prometheus que genera métricas a
+partir de los eventos de Salt: trabajos nuevos, respuestas de los minions, duración de los trabajos o el resultado de
+los _highstates_, entre otras.
+
+Por defecto está desactivado. Para habilitarlo, establece la variable de entorno `SALT_EXPORTER_ENABLED=True` y publica
+el puerto `2112`, donde `salt-exporter` sirve las métricas (`http://<host>:2112/metrics`):
+
+```sh
+docker run --name salt_master --detach \
+    --publish 4505:4505 --publish 4506:4506 --publish 2112:2112 \
+    --env 'SALT_EXPORTER_ENABLED=True' \
+    --volume $(pwd)/roots/:/home/salt/data/srv/ \
+    --volume $(pwd)/keys/:/home/salt/data/keys/ \
+    --volume $(pwd)/logs/:/home/salt/data/logs/ \
+    ghcr.io/cdalvaro/docker-salt-master:latest
+```
+
+#### Configuración de Salt Exporter
+
+`salt-exporter` funciona con su configuración por defecto, pero puedes personalizarla con un archivo `config.yml`
+opcional, dentro de un directorio `salt-exporter/`. Por ejemplo, para ignorar los trabajos ejecutados con `test=True` o
+`mock=True`:
+
+```yml
+# salt-exporter/config.yml
+metrics:
+  global:
+    filters:
+      ignore-test: true
+      ignore-mock: true
+```
+
+Monta este directorio en `/home/salt/data/salt-exporter/` (puedes cambiar esta ruta con `SALT_EXPORTER_DIR`):
+
+```sh
+docker run --name salt_master --detach \
+    --publish 4505:4505 --publish 4506:4506 --publish 2112:2112 \
+    --env 'SALT_EXPORTER_ENABLED=True' \
+    --volume $(pwd)/roots/:/home/salt/data/srv/ \
+    --volume $(pwd)/keys/:/home/salt/data/keys/ \
+    --volume $(pwd)/logs/:/home/salt/data/logs/ \
+    --volume $(pwd)/salt-exporter/:/home/salt/data/salt-exporter/:ro \
+    ghcr.io/cdalvaro/docker-salt-master:latest
+```
+
+El archivo se lee al arrancar el contenedor. Si lo creas o lo modificas, reinicia el contenedor para aplicar los
+cambios.
+
+Todas las opciones disponibles están en la
+[documentación de configuración de `salt-exporter`](https://kpetremann.github.io/salt-exporter/salt-exporter/configuration/).
+
+> [!NOTE]
+> La imagen gestiona estos parámetros de `salt-exporter`, así que no tienen efecto si los defines en `config.yml`:
+>
+> - `log-level`: usa la variable de entorno `SALT_EXPORTER_LOG_LEVEL`. Los valores admitidos están en la
+>   [documentación de `salt-exporter`](https://kpetremann.github.io/salt-exporter/salt-exporter/configuration/#global-parameters).
+> - `ipc-file` y `pki-dir`: apuntan al bus de eventos y al directorio de claves de `salt-master`.
+>
+> Si cambias `listen-port` en `config.yml`, publica ese puerto en lugar del `2112`.
+
+#### Prometheus
+
+Añade el contenedor como destino en la configuración de Prometheus:
+
+```yml
+# prometheus.yml
+scrape_configs:
+  - job_name: salt-master
+    static_configs:
+      - targets:
+          - salt-master.example.com:2112
+```
+
+#### Grafana Dashboard
+
+<!-- TODO: Añadir dashboard de Grafana -->
+
 ### Mapeo de Host
 
 Por defecto, el contenedor está configurado para ejecutar `salt-master` como usuario y grupo `salt` con `uid` y `gid` `1000`. Desde el host los volúmenes de datos montados se mostrarán con propiedad del _usuario:grupo_ `1000:1000`. Esto tener efectos desfavorables si los ids no coinciden o si los permisos de los archivos montados son muy restrictivos. Especialmente el directorio de claves y sus contenidos.
@@ -1124,8 +1203,8 @@ A continuación puedes encontrar una lista con las opciones disponibles que pued
 | `SALT_RESTART_MASTER_ON_CONFIG_CHANGE`                                                                                                | Establece el valor a `True` para reiniciar el servicio `salt-master` cuando se detecte un cambio en los archivos de configuración. Por defecto: `False`.                                                                                                                                                                                                                                                                                                                      |
 | [`SALT_LOG_LEVEL`](https://docs.saltproject.io/en/latest/ref/configuration/master.html#log-level)                                     | El nivel de los mensajes que se enviarán a la consola. Valores aceptados: 'garbage', 'trace', 'debug', info', 'warning', 'error', 'critical'. Por defecto: `warning`.                                                                                                                                                                                                                                                                                                         |
 | `SALT_LOG_ROTATE_FREQUENCY`                                                                                                           | Frecuencia de rotado de logs. Valores aceptados: 'daily', 'weekly', 'monthly', y 'yearly'. Por defecto: `weekly`.                                                                                                                                                                                                                                                                                                                                                             |
-| `SALT_LOG_ROTATE_RETENTION`                                                                                                           | Keep x files before deleting old log files. Defaults: `52`.                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| [`SALT_LEVEL_LOGFILE`](https://docs.saltproject.io/en/latest/ref/configuration/master.html#log-level-logfile)                         | The level of messages to send to the log file. One of 'garbage', 'trace', 'debug', info', 'warning', 'error', 'critical'. Default: `SALT_LOG_LEVEL`.                                                                                                                                                                                                                                                                                                                          |
+| `SALT_LOG_ROTATE_RETENTION`                                                                                                           | Conserva los últimos `x` archivos de log y borra los anteriores. Por defecto: `52`.                                                                                                                                                                                                                                                                                                                                                                                           |
+| [`SALT_LEVEL_LOGFILE`](https://docs.saltproject.io/en/latest/ref/configuration/master.html#log-level-logfile)                         | El nivel de los mensajes que se enviarán al archivo de log. Valores aceptados: 'garbage', 'trace', 'debug', info', 'warning', 'error', 'critical'. Por defecto: `SALT_LOG_LEVEL`.                                                                                                                                                                                                                                                                                             |
 | `SALT_MASTER_KEY_FILE`                                                                                                                | La ruta del par de archivos de la clave del master {pem,pub} sin sufijos. Las claves se copiarán al directorio `pki`. Es útil cuando se quieren cargar las claves usando _secrets_. Por defecto: _No establecida_.                                                                                                                                                                                                                                                            |
 | [`SALT_API_ENABLED`](https://docs.saltproject.io/en/latest/ref/cli/salt-api.html)                                                     | Habilita el servicio `salt-api`. Por defecto: `False`.                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `SALT_API_USER`                                                                                                                       | Establece el nombre de usuario para el servicio `salt-api`. Por defecto: `salt_api`.                                                                                                                                                                                                                                                                                                                                                                                          |
@@ -1133,6 +1212,9 @@ A continuación puedes encontrar una lista con las opciones disponibles que pued
 | `SALT_API_USER_PASS`                                                                                                                  | Contraseña del usuario `SALT_API_USER`. Requerida si `SALT_API_ENABLED` es `True`, `SALT_API_USER` no está vacía y no se ha definido `SALT_API_USER_PASS_FILE`. Por defecto: _No establecida_.                                                                                                                                                                                                                                                                                |
 | `SALT_API_CERT_CN`                                                                                                                    | _Common name_ en el certificado de `salt-api`. Por defecto: `localhost`.                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `SALT_API_DISABLE_SSL`                                                                                                                | Deshabilita SSL para el servidor Cherrypy. **Atención!** Cuando es `True`, tus credenciales de autentificacieon de salt se enviarán sin encriptar. Por defecto: `False`.                                                                                                                                                                                                                                                                                                      |
+| [`SALT_EXPORTER_ENABLED`](https://kpetremann.github.io/salt-exporter/)                                                                | Habilita el servicio `salt-exporter`. Por defecto: `False`.                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `SALT_EXPORTER_DIR`                                                                                                                   | Indica el directorio donde buscar el archivo `config.yml` para la configuración de `salt-exporter`. Por defecto: `/home/salt/data/salt-exporter`.                                                                                                                                                                                                                                                                                                                             |
+| [`SALT_EXPORTER_LOG_LEVEL`](https://kpetremann.github.io/salt-exporter/salt-exporter/configuration/#global-parameters)                | El nivel de los mensajes de `salt-exporter`. Valores aceptados: 'debug', 'info', 'warn', 'error', 'fatal', 'panic', 'disabled'. Por defecto: `warn`.                                                                                                                                                                                                                                                                                                                          |
 | `SALT_MINION_ENABLED`                                                                                                                 | Habilita el servicio `salt-minion`. Por defecto: `False`.                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `SALT_MINION_ID`                                                                                                                      | El id del minion. Por defecto: `builtin.minion`.                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | [`SALT_MASTER_SIGN_PUBKEY`](https://docs.saltproject.io/en/latest/ref/configuration/master.html#master-sign-pubkey)                   | Firma las respuestas de `salt-master` con una firma criptográfica usando la clave pública del master. Valores permitidos: `True` o `False`. Por defecto: `False`.                                                                                                                                                                                                                                                                                                             |
@@ -1218,6 +1300,10 @@ Antes de empezar a hacer cambios, lee atentamente las siguientes notas para evit
 Muchas gracias:
 
 - Al equipo [SaltProject](https://saltproject.io) por su excelente proyecto [salt](https://github.com/saltstack/salt).
+- A [Erwin Dondorp](https://github.com/erwindon) por [SaltGUI](https://github.com/erwindon/SaltGUI), la interfaz web
+  incluida en las imágenes `-gui`.
+- A [Kevin Petremann](https://github.com/kpetremann) por [salt-exporter](https://github.com/kpetremann/salt-exporter),
+  el _exporter_ de Prometheus para eventos de Salt.
 - A [JetBrains](https://www.jetbrains.com) por su licencia _open source_ gratuita [OpenSource](https://jb.gg/OpenSourceSupport).
 - A [los Contribuidores](https://github.com/cdalvaro/docker-salt-master/graphs/contributors) por vuestras aportaciones de código y vuestras sugerencias.
 - A [los Stargazers](https://github.com/cdalvaro/docker-salt-master/stargazers) por mostrar vuestro apoyo.
