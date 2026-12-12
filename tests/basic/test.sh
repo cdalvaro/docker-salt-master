@@ -56,6 +56,10 @@ echo "==> Checking salt-minion service ..."
 docker-exec bash -c 'test -z "$(ps aux | grep salt-minion | grep -v grep)"' || error "salt-minion is running inside the container by default"
 ok "salt-minion is not running inside the container"
 
+echo "==> Checking salt-exporter service ..."
+docker-exec bash -c 'test -z "$(ps aux | grep salt-exporter | grep -v grep)"' || error "salt-exporter is running inside the container by default"
+ok "salt-exporter is not running inside the container"
+
 # Test minion connection
 setup_and_start_salt_minion || error "salt-minion started"
 ok "salt-minion started"
