@@ -121,11 +121,12 @@ function check_sha256() {
 #   DESCRIPTION:  Extract the given .tar.gz into the current directory.
 #     ARGUMENTS:
 #             1:  The file to extract.
+#            2+:  (Optional) Extra arguments passed to tar (e.g. `-C DIR`, `--strip-components 1`, member names).
 #----------------------------------------------------------------------------------------------------------------------
 function extract() {
-  local FILE="${1}"
-  log_info "Unpacking file: ${FILE}"
-  tar xzf "${FILE}" --strip-components 1
+  local FILE="${1}"; shift
+  log_info "Unpacking file: ${FILE} $*"
+  tar xzf "${FILE}" "$@"
 }
 
 #---  FUNCTION  -------------------------------------------------------------------------------------------------------

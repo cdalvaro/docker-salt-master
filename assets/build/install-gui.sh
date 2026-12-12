@@ -12,7 +12,7 @@ source "${FUNCTIONS_FILE}"
 
 download "https://github.com/erwindon/SaltGUI/archive/refs/tags/${SALTGUI_VERSION}.tar.gz" "saltgui.tar.gz"
 check_sha256 "saltgui.tar.gz" "${SALTGUI_SHA256}"
-extract "saltgui.tar.gz" "saltgui"
+extract "saltgui.tar.gz" --strip-components 1
 
 log_info "Moving SaltGUI files to /opt/saltgui..."
 mkdir -p /opt
