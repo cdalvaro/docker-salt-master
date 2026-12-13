@@ -32,7 +32,7 @@ Para otros métodos de instalación de `salt-master`, por favor consulta la [gu�
 Todas las imágenes están disponibles en el [Registro de Contenedores de GitHub](https://github.com/cdalvaro/docker-salt-master/pkgs/container/docker-salt-master) y es el método recomendado para la instalación.
 
 ```sh
-docker pull ghcr.io/cdalvaro/docker-salt-master:3008.6_1
+docker pull ghcr.io/cdalvaro/docker-salt-master:3008.6_2
 ```
 
 También puedes obtener la imagen `latest`, que se construye a partir del repositorio `HEAD`.
@@ -54,7 +54,7 @@ Estas imágenes están también disponibles en:
 La versión LTS (Long Term Support) actual de Salt también está disponible mediante la etiqueta de versión explícita.
 
 ```sh
-docker pull ghcr.io/cdalvaro/docker-salt-master:3008.6_1
+docker pull ghcr.io/cdalvaro/docker-salt-master:3008.6_2
 ```
 
 También existen etiquetas específicas para las versiones LTS y STS:
@@ -68,14 +68,14 @@ También existen etiquetas específicas para las versiones LTS y STS:
 #### Tags Disponibles
 
 - `latest`
-- `3008.6_1`, `lts`
-- `3007.18_1`, `sts`
+- `3008.6_2`, `lts`
+- `3007.18_2`, `sts`
 
 Todas las versiones tienen su compañera con SaltGUI:
 
 - `latest-gui`
-- `3008.6_1-gui`, `lts-gui`
-- `3007.18_1-gui`, `sts-gui`
+- `3008.6_2-gui`, `lts-gui`
+- `3007.18_2-gui`, `sts-gui`
 
 ### Construir Desde la Fuente
 
