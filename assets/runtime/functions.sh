@@ -772,7 +772,7 @@ EOF
 function configure_salt_exporter() {
   [[ ${SALT_EXPORTER_ENABLED,,} == true ]] || return 0
 
-  SALT_EXPORTER_COMMAND_EXTRA_OPTS=(
+  local -a SALT_EXPORTER_COMMAND_EXTRA_OPTS=(
     -log-level
     "%(ENV_SALT_EXPORTER_LOG_LEVEL)s"
     -ipc-file
