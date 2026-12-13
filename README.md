@@ -35,7 +35,7 @@ Automated builds of the image are available on
 the recommended method of installation.
 
 ```sh
-docker pull ghcr.io/cdalvaro/docker-salt-master:3008.6_2
+docker pull ghcr.io/cdalvaro/docker-salt-master:3008.6_3
 ```
 
 You can also pull the `latest` tag, which is built from the repository `HEAD`
@@ -57,7 +57,7 @@ These images are also available from:
 The current LTS (Long Term Support) Salt version is also available through the explicit version tag.
 
 ```sh
-docker pull ghcr.io/cdalvaro/docker-salt-master:3008.6_2
+docker pull ghcr.io/cdalvaro/docker-salt-master:3008.6_3
 ```
 
 There are also specific tags for LTS and STS versions:
@@ -71,14 +71,14 @@ There are also specific tags for LTS and STS versions:
 #### Available Tags
 
 - `latest`
-- `3008.6_2`, `lts`
-- `3007.18_2`, `sts`
+- `3008.6_3`, `lts`
+- `3007.18_3`, `sts`
 
 All versions have their SaltGUI counterparts:
 
 - `latest-gui`
-- `3008.6_2-gui`, `lts-gui`
-- `3007.18_2-gui`, `sts-gui`
+- `3008.6_3-gui`, `lts-gui`
+- `3007.18_3-gui`, `sts-gui`
 
 ### Build From Source
 
@@ -859,11 +859,6 @@ scrape_configs:
       - targets:
           - salt-master.example.com:2112
 ```
-
-> [!WARNING]
-> `salt-exporter` 0.14.0, the version included in this image, publishes `salt_job_duration_seconds` in milliseconds
-> instead of seconds ([kpetremann/salt-exporter#93](https://github.com/kpetremann/salt-exporter/issues/93)). Keep it in
-> mind in your queries and alerts. The dashboards below already take it into account.
 
 #### Grafana Dashboards
 
