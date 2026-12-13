@@ -744,7 +744,9 @@ docker run --name salt_master --detach \
 
 El endpoint de métricas no tiene autenticación. Aunque no publiques el puerto `2112`, cualquier contenedor de la misma
 red de Docker (Compose, Swarm) puede acceder a él. Las métricas no contienen secretos, pero sí revelan los IDs de tus
-minions y los trabajos que ejecutas.
+minions y los trabajos que ejecutas. Puedes servirlas por TLS con la sección `tls` de `config.yml`, pero eso solo cifra
+el tráfico. Si lo activas, usa rutas absolutas dentro del contenedor para el certificado y la clave (por ejemplo, dentro
+de `/home/salt/data/salt-exporter/`) y establece `scheme: https` en la configuración de _scrape_ de Prometheus.
 
 #### Configuración de Salt Exporter
 

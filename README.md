@@ -771,7 +771,9 @@ docker run --name salt_master --detach \
 
 The metrics endpoint has no authentication. Even if you don't publish port `2112`, any container on the same Docker
 network (Compose, Swarm) can reach it. The metrics contain no secrets, but they reveal your minion IDs and the jobs you
-run.
+run. You can serve them over TLS with the `tls` section of `config.yml`, but that only encrypts the traffic. If you
+enable it, use absolute paths inside the container for the certificate and the key (for example, inside
+`/home/salt/data/salt-exporter/`), and set `scheme: https` in the Prometheus scrape configuration.
 
 #### Salt Exporter Configuration
 
