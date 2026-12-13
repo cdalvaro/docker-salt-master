@@ -7,6 +7,7 @@ for the list of changes in SaltStack.
 **3008.6_2** & **3007.18_2**
 
 - Add [`salt-exporter`](https://kpetremann.github.io/salt-exporter/) `0.14.0`, a Prometheus exporter for Salt events. It is disabled by default: set `SALT_EXPORTER_ENABLED=True` and publish port `2112` to expose the metrics. Check the [Salt Exporter](README.md#salt-exporter) section for more details.
+- Add two Grafana dashboards for the `salt-exporter` metrics and the highstate results of each minion in [`docs/grafana/`](docs/grafana).
 - Change Docker base image to `ubuntu:resolute-20261123`.
 
 **3007.18_1**

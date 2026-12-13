@@ -776,6 +776,9 @@ cambios.
 Todas las opciones disponibles están en la
 [documentación de configuración de `salt-exporter`](https://kpetremann.github.io/salt-exporter/salt-exporter/configuration/).
 
+Los mensajes de `salt-exporter` se escriben en `supervisor/salt-exporter.log`, dentro del directorio de logs
+(`/home/salt/data/logs/`).
+
 > [!NOTE]
 > La imagen gestiona estos parámetros de `salt-exporter`, así que no tienen efecto si los defines en `config.yml`:
 >
@@ -784,6 +787,34 @@ Todas las opciones disponibles están en la
 > - `ipc-file` y `pki-dir`: apuntan al bus de eventos y al directorio de claves de `salt-master`.
 >
 > Si cambias `listen-port` en `config.yml`, publica ese puerto en lugar del `2112`.
+
+#### Configuración de los Minions
+
+`salt-exporter` solo ve los eventos que llegan al bus de eventos de `salt-master`, así que algunas métricas dependen de
+cómo estén configurados tus minions:
+
+- **_Highstates_ programados.** Los trabajos que lanza el programador del minion envían su resultado a `salt-master`
+  por defecto. No les pongas `return_job: False`, o `salt-exporter` nunca verá tus _highstates_ programados.
+- **Latido.** `salt_health_last_heartbeat` se actualiza con los eventos del
+  [beacon `status`](https://docs.saltproject.io/en/latest/ref/beacons/all/salt.beacons.status.html). Sin él, la métrica
+  conserva la hora a la que arrancó `salt-exporter` y no puedes saber si un minion está desconectado. Basta con que el
+  beacon envíe `time`, que es lo más ligero.
+
+```yml
+# /etc/salt/minion.d/salt-exporter.conf
+schedule:
+  highstate:
+    function: state.highstate
+    hours: 1
+
+beacons:
+  status:
+    - interval: 300
+    - time:
+        - all
+```
+
+Reinicia `salt-minion` para aplicar los cambios.
 
 #### Prometheus
 
@@ -798,9 +829,92 @@ scrape_configs:
           - salt-master.example.com:2112
 ```
 
-#### Grafana Dashboard
+> [!WARNING]
+> `salt-exporter` 0.14.0, la versión incluida en esta imagen, publica `salt_job_duration_seconds` en milisegundos en
+> lugar de segundos ([kpetremann/salt-exporter#93](https://github.com/kpetremann/salt-exporter/issues/93)). Tenlo en
+> cuenta en tus consultas y alertas. Los dashboards de abajo ya lo tienen en cuenta.
 
-<!-- TODO: Añadir dashboard de Grafana -->
+#### Dashboards de Grafana
+
+En [`docs/grafana/`](/docs/grafana) hay dos dashboards de Grafana. Para usarlos, ve a _Dashboards › New › Import_ en
+Grafana, sube el archivo JSON y elige tu fuente de datos de Prometheus en el selector _Data source_ del dashboard.
+
+##### Salt Exporter
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="/docs/grafana/salt-exporter-dark.gif">
+  <source media="(prefers-color-scheme: light)" srcset="/docs/grafana/salt-exporter-light.gif">
+  <img alt="Dashboard Salt Exporter." src="/docs/grafana/salt-exporter-light.gif">
+</picture>
+
+[`salt-exporter.json`](/docs/grafana/salt-exporter.json) muestra el estado de tus minions con las métricas de
+`salt-exporter`: el resultado y la duración del último _highstate_ de cada minion, su historial, los minions
+desconectados, y los trabajos y respuestas que recibe `salt-master`.
+
+Puedes filtrar por job de Prometheus (etiqueta `job`) y por minion, y elegir tras cuánto tiempo sin latido se
+considera desconectado un minion (`Offline after`, 15 minutos por defecto, tres latidos perdidos del beacon anterior).
+Los paneles de _highstate_ necesitan que los _highstates_ programados devuelvan su resultado a `salt-master` (lo que
+ocurre por defecto), y los paneles `Connection` y `Offline minions`, el beacon `status` (consulta
+[Configuración de los Minions](#configuración-de-los-minions)).
+
+##### Salt Highstate by Host
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="/docs/grafana/salt-highstate-by-host-dark.gif">
+  <source media="(prefers-color-scheme: light)" srcset="/docs/grafana/salt-highstate-by-host-light.gif">
+  <img alt="Dashboard Salt Highstate by Host." src="/docs/grafana/salt-highstate-by-host-light.gif">
+</picture>
+
+[`salt-highstate-by-host.json`](/docs/grafana/salt-highstate-by-host.json) muestra el detalle del último _highstate_
+de cada minion: el número de estados fallidos, cambiados y correctos, la duración de la ejecución y los estados
+fallidos con sus comentarios.
+
+Estas métricas no las genera `salt-exporter`. Cada minion las escribe con el returner `prometheus_textfile` de
+[`saltext.prometheus`](https://github.com/salt-extensions/saltext-prometheus) en el directorio que lee el
+[textfile collector](https://github.com/prometheus/node_exporter#textfile-collector) de `node_exporter` (o de Grafana
+Alloy):
+
+```sh
+salt-pip install saltext.prometheus
+```
+
+Añade el returner al _highstate_ programado del archivo de
+[Configuración de los Minions](#configuración-de-los-minions):
+
+```yml
+# /etc/salt/minion.d/salt-exporter.conf
+schedule:
+  highstate:
+    function: state.highstate
+    hours: 1
+    returner: prometheus_textfile
+
+beacons:
+  status:
+    - interval: 300
+    - time:
+        - all
+
+prometheus_textfile.filename: /var/lib/node_exporter/textfile_collector/salt.prom
+prometheus_textfile.mode: "0644"
+prometheus_textfile.show_failed_states: True
+```
+
+> [!NOTE]
+> El dashboard une estas métricas con los latidos de `salt-exporter` para mostrar el ID completo del minion, así que
+> también necesita el beacon `status`. La etiqueta `instance` de las métricas de `node_exporter` debe ser el nombre
+> corto del host del minion (`web-01` para `web-01.example.com`). Por ejemplo:
+>
+> ```yml
+> # prometheus.yml
+> scrape_configs:
+>   - job_name: node
+>     static_configs:
+>       - targets:
+>           - web-01.example.com:9100
+>         labels:
+>           instance: web-01
+> ```
 
 ### Mapeo de Host
 

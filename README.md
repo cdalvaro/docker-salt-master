@@ -801,6 +801,9 @@ The file is read when the container starts. If you create or modify it, restart 
 All the available options are in the
 [`salt-exporter` configuration documentation](https://kpetremann.github.io/salt-exporter/salt-exporter/configuration/).
 
+`salt-exporter` messages are written to `supervisor/salt-exporter.log`, inside the logs directory
+(`/home/salt/data/logs/`).
+
 > [!NOTE]
 > The image manages these `salt-exporter` parameters, so they have no effect if you define them in `config.yml`:
 >
@@ -809,6 +812,34 @@ All the available options are in the
 > - `ipc-file` and `pki-dir`: they point to the `salt-master` event bus and keys directory.
 >
 > If you change `listen-port` in `config.yml`, publish that port instead of `2112`.
+
+#### Minion Configuration
+
+`salt-exporter` only sees the events that reach the `salt-master` event bus, so some metrics depend on how your minions
+are configured:
+
+- **Scheduled highstates.** Jobs run by the minion scheduler send their result to `salt-master` by default. Don't set
+  `return_job: False` on them, or `salt-exporter` will never see your scheduled highstates.
+- **Heartbeat.** `salt_health_last_heartbeat` is updated with the events of the
+  [`status` beacon](https://docs.saltproject.io/en/latest/ref/beacons/all/salt.beacons.status.html). Without it, the
+  metric keeps the time when `salt-exporter` started, and you cannot tell whether a minion is offline. The beacon only
+  needs to send `time`, the smallest payload.
+
+```yml
+# /etc/salt/minion.d/salt-exporter.conf
+schedule:
+  highstate:
+    function: state.highstate
+    hours: 1
+
+beacons:
+  status:
+    - interval: 300
+    - time:
+        - all
+```
+
+Restart `salt-minion` to apply the changes.
 
 #### Prometheus
 
@@ -823,9 +854,90 @@ scrape_configs:
           - salt-master.example.com:2112
 ```
 
-#### Grafana Dashboard
+> [!WARNING]
+> `salt-exporter` 0.14.0, the version included in this image, publishes `salt_job_duration_seconds` in milliseconds
+> instead of seconds ([kpetremann/salt-exporter#93](https://github.com/kpetremann/salt-exporter/issues/93)). Keep it in
+> mind in your queries and alerts. The dashboards below already take it into account.
 
-<!-- TODO: Add Grafana dashboard -->
+#### Grafana Dashboards
+
+There are two Grafana dashboards in [`docs/grafana/`](/docs/grafana). To use them, go to _Dashboards › New › Import_ in
+Grafana, upload the JSON file and pick your Prometheus data source in the _Data source_ selector of the dashboard.
+
+##### Salt Exporter
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="/docs/grafana/salt-exporter-dark.gif">
+  <source media="(prefers-color-scheme: light)" srcset="/docs/grafana/salt-exporter-light.gif">
+  <img alt="Salt Exporter dashboard." src="/docs/grafana/salt-exporter-light.gif">
+</picture>
+
+[`salt-exporter.json`](/docs/grafana/salt-exporter.json) shows the state of your minions with the `salt-exporter`
+metrics: the result and duration of the last highstate of each minion, its history over time, the minions that are
+offline, and the jobs and responses received by `salt-master`.
+
+You can filter by Prometheus job (`job` label) and minion, and choose after how long without a heartbeat a minion is
+considered offline (`Offline after`, 15 minutes by default, three missed beats of the beacon above). The highstate
+panels need scheduled highstates to return to `salt-master` (the default), and the `Connection` and `Offline minions`
+panels need the `status` beacon (see [Minion Configuration](#minion-configuration)).
+
+##### Salt Highstate by Host
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="/docs/grafana/salt-highstate-by-host-dark.gif">
+  <source media="(prefers-color-scheme: light)" srcset="/docs/grafana/salt-highstate-by-host-light.gif">
+  <img alt="Salt Highstate by Host dashboard." src="/docs/grafana/salt-highstate-by-host-light.gif">
+</picture>
+
+[`salt-highstate-by-host.json`](/docs/grafana/salt-highstate-by-host.json) shows the details of the last highstate of
+each minion: the number of failed, changed and succeeded states, the duration of the run and the failed states with
+their comments.
+
+These metrics are not built by `salt-exporter`. Each minion writes them with the `prometheus_textfile` returner of
+[`saltext.prometheus`](https://github.com/salt-extensions/saltext-prometheus) into the directory read by the
+[textfile collector](https://github.com/prometheus/node_exporter#textfile-collector) of `node_exporter` (or Grafana
+Alloy):
+
+```sh
+salt-pip install saltext.prometheus
+```
+
+Add the returner to the scheduled highstate of the [Minion Configuration](#minion-configuration) file:
+
+```yml
+# /etc/salt/minion.d/salt-exporter.conf
+schedule:
+  highstate:
+    function: state.highstate
+    hours: 1
+    returner: prometheus_textfile
+
+beacons:
+  status:
+    - interval: 300
+    - time:
+        - all
+
+prometheus_textfile.filename: /var/lib/node_exporter/textfile_collector/salt.prom
+prometheus_textfile.mode: "0644"
+prometheus_textfile.show_failed_states: True
+```
+
+> [!NOTE]
+> The dashboard joins these metrics with the `salt-exporter` heartbeats to show the full minion ID, so it also needs
+> the `status` beacon. The `instance` label of the `node_exporter` metrics must be the short hostname of the minion
+> (`web-01` for `web-01.example.com`). For example:
+>
+> ```yml
+> # prometheus.yml
+> scrape_configs:
+>   - job_name: node
+>     static_configs:
+>       - targets:
+>           - web-01.example.com:9100
+>         labels:
+>           instance: web-01
+> ```
 
 ### Host Mapping
 
