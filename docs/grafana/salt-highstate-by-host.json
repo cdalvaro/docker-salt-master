@@ -738,7 +738,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "time() - max(salt_health_last_heartbeat{minion=~\"$host[.].*\"})",
+          "expr": "time() - max(salt_health_last_heartbeat{minion=\"${host:text}\"})",
           "instant": true
         }
       ],
