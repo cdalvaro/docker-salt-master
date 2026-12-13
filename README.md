@@ -769,6 +769,10 @@ docker run --name salt_master --detach \
     ghcr.io/cdalvaro/docker-salt-master:latest
 ```
 
+The metrics endpoint has no authentication. Even if you don't publish port `2112`, any container on the same Docker
+network (Compose, Swarm) can reach it. The metrics contain no secrets, but they reveal your minion IDs and the jobs you
+run.
+
 #### Salt Exporter Configuration
 
 `salt-exporter` works with its default configuration, but you can customize it with an optional `config.yml` file,
