@@ -32,7 +32,7 @@ Para otros métodos de instalación de `salt-master`, por favor consulta la [gu�
 Todas las imágenes están disponibles en el [Registro de Contenedores de GitHub](https://github.com/cdalvaro/docker-salt-master/pkgs/container/docker-salt-master) y es el método recomendado para la instalación.
 
 ```sh
-docker pull ghcr.io/cdalvaro/docker-salt-master:3008.6_2
+docker pull ghcr.io/cdalvaro/docker-salt-master:3008.6_3
 ```
 
 También puedes obtener la imagen `latest`, que se construye a partir del repositorio `HEAD`.
@@ -54,7 +54,7 @@ Estas imágenes están también disponibles en:
 La versión LTS (Long Term Support) actual de Salt también está disponible mediante la etiqueta de versión explícita.
 
 ```sh
-docker pull ghcr.io/cdalvaro/docker-salt-master:3008.6_2
+docker pull ghcr.io/cdalvaro/docker-salt-master:3008.6_3
 ```
 
 También existen etiquetas específicas para las versiones LTS y STS:
@@ -68,14 +68,14 @@ También existen etiquetas específicas para las versiones LTS y STS:
 #### Tags Disponibles
 
 - `latest`
-- `3008.6_2`, `lts`
-- `3007.18_2`, `sts`
+- `3008.6_3`, `lts`
+- `3007.18_3`, `sts`
 
 Todas las versiones tienen su compañera con SaltGUI:
 
 - `latest-gui`
-- `3008.6_2-gui`, `lts-gui`
-- `3007.18_2-gui`, `sts-gui`
+- `3008.6_3-gui`, `lts-gui`
+- `3007.18_3-gui`, `sts-gui`
 
 ### Construir Desde la Fuente
 
@@ -834,11 +834,6 @@ scrape_configs:
       - targets:
           - salt-master.example.com:2112
 ```
-
-> [!WARNING]
-> `salt-exporter` 0.14.0, la versión incluida en esta imagen, publica `salt_job_duration_seconds` en milisegundos en
-> lugar de segundos ([kpetremann/salt-exporter#93](https://github.com/kpetremann/salt-exporter/issues/93)). Tenlo en
-> cuenta en tus consultas y alertas. Los dashboards de abajo ya lo tienen en cuenta.
 
 #### Dashboards de Grafana
 

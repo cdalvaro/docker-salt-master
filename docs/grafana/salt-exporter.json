@@ -517,7 +517,7 @@
       "id": 9,
       "type": "table",
       "title": "Last highstate per minion",
-      "description": "Duration needs add-minion-label: true on salt_job_duration_seconds (salt-exporter 0.14.0 publishes it in milliseconds). \"Last response\" counts any job response, not only highstates. \"Connection\" and \"Last heartbeat\" need the status beacon.",
+      "description": "Duration needs add-minion-label: true on salt_job_duration_seconds (in seconds since salt-exporter 0.14.1; with 0.14.0, images up to 3008.6_2 and 3007.18_2, set the Duration column unit to ms). \"Last response\" counts any job response, not only highstates. \"Connection\" and \"Last heartbeat\" need the status beacon.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -676,7 +676,7 @@
             "properties": [
               {
                 "id": "unit",
-                "value": "ms"
+                "value": "s"
               }
             ]
           },
