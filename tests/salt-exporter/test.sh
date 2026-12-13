@@ -66,7 +66,8 @@ start_container_and_wait \
   --publish 2112:2112 \
   --env SALT_EXPORTER_ENABLED=True \
   --env SALT_MINION_ENABLED=True \
-  --env SALT_MINION_ID || error "container started"
+  --env SALT_MINION_ID \
+  --volume "${SCRIPT_PATH}/roots":/home/salt/data/srv:ro || error "container started"
 ok "container started"
 
 # Test salt-exporter is running inside the container
@@ -87,7 +88,12 @@ wait_for_metric http://localhost:2112/metrics '^salt_health_minions_total 1$' "s
 echo "==> Test salt-exporter collects job events ..."
 salt "${SALT_MINION_ID}" test.ping || error "salt-minion test.ping"
 wait_for_metric http://localhost:2112/metrics '^salt_new_job_total\{function="test.ping"' "salt-exporter collects new jobs"
-wait_for_metric http://localhost:2112/metrics '^salt_function_responses_total\{function="test.ping",' "salt-exporter collects minion responses"
+wait_for_metric http://localhost:2112/metrics "^salt_responses_total\{minion=\"${SALT_MINION_ID}\",success=\"true\"\}" "salt-exporter collects minion responses"
+
+# Test salt-exporter parses highstate results
+echo "==> Test salt-exporter collects highstate results ..."
+salt "${SALT_MINION_ID}" state.highstate || error "salt-minion state.highstate"
+wait_for_metric http://localhost:2112/metrics "^salt_function_status\{function=\"state.highstate\",minion=\"${SALT_MINION_ID}\",state=\"highstate\"\} 1$" "salt-exporter collects highstate results"
 
 # Stop container
 echo "==> Stopping previous container ..."
