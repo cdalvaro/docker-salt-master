@@ -1057,12 +1057,28 @@ sec   rsa3072 2022-11-10 [SC] [expires: 2024-11-09]
 uid           [ultimate] Carlos Alvaro <github@cdalvaro.io>
 ssb   rsa3072 2022-11-10 [E] [expires: 2024-11-09]
 
+KEY_ID=github@cdalvaro.io
+
+# Stop advertising AEAD, so every client encrypts in the standard format (see below)
+gpg --compliance=gnupg --edit-key "${KEY_ID}"
+gpg> setpref AES256 AES192 AES SHA512 SHA384 SHA256 SHA224 ZLIB BZIP2 ZIP Uncompressed
+gpg> save
+
 # Export public and private keys
 mkdir -p keys/gpgkeys
-KEY_ID=github@cdalvaro.io
 gpg --armor --export "${KEY_ID}" > keys/gpgkeys/pubkey.gpg
 gpg --export-secret-keys --export-options export-backup -o keys/gpgkeys/private.key "${KEY_ID}"
 ```
+
+GnuPG 2.3 and later mark new keys as AEAD capable. Builds of GnuPG without Debian's patches (Homebrew, Fedora, RHEL…)
+then encrypt for that key in LibrePGP's OCB format instead of the standard one (SEIPD), and `--rfc4880` does not
+change that. The image decrypts both formats, but each pillar would end up in the format of the machine that
+encrypted it. Removing AEAD from the key preferences makes every client use the standard format. Debian and Ubuntu
+only clear the AEAD feature flag with `--compliance=gnupg`. Afterwards,
+`gpg --list-keys --list-options show-pref-verbose "${KEY_ID}"` shows `Features: MDC, Keyserver no-modify`.
+
+For a key that is already in use, run the same `setpref` and export `pubkey.gpg` again. Every machine that encrypts
+for it has to import the new public key once.
 
 More information about this feature is available at the
 [official documentation](https://docs.saltproject.io/en/latest/ref/renderers/all/salt.renderers.gpg.html).
