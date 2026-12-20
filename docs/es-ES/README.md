@@ -1023,12 +1023,28 @@ sec   rsa3072 2022-11-10 [SC] [expires: 2024-11-09]
 uid           [ultimate] Carlos Alvaro <github@cdalvaro.io>
 ssb   rsa3072 2022-11-10 [E] [expires: 2024-11-09]
 
+KEY_ID=github@cdalvaro.io
+
+# Dejar de anunciar AEAD, para que cualquier cliente cifre en el formato estándar (ver abajo)
+gpg --compliance=gnupg --edit-key "${KEY_ID}"
+gpg> setpref AES256 AES192 AES SHA512 SHA384 SHA256 SHA224 ZLIB BZIP2 ZIP Uncompressed
+gpg> save
+
 # Exportar el par de claves pública/privada
 mkdir -p keys/gpgkeys
-KEY_ID=github@cdalvaro.io
 gpg --armor --export "${KEY_ID}" > keys/gpgkeys/pubkey.gpg
 gpg --export-secret-keys --export-options export-backup -o keys/gpgkeys/private.key "${KEY_ID}"
 ```
+
+GnuPG 2.3 y posteriores marcan las claves nuevas como compatibles con AEAD. Las compilaciones de GnuPG sin los parches
+de Debian (Homebrew, Fedora, RHEL…) cifran entonces para esa clave en el formato OCB de LibrePGP, en lugar del
+estándar (SEIPD), y `--rfc4880` no lo evita. La imagen descifra los dos formatos, pero cada pillar acabaría en el
+formato de la máquina que lo cifró. Quitar AEAD de las preferencias de la clave hace que todos los clientes usen el
+formato estándar. Debian y Ubuntu solo quitan la marca AEAD con `--compliance=gnupg`. Después,
+`gpg --list-keys --list-options show-pref-verbose "${KEY_ID}"` muestra `Features: MDC, Keyserver no-modify`.
+
+Si la clave ya está en uso, ejecuta el mismo `setpref` y vuelve a exportar `pubkey.gpg`. Cada máquina que cifre para
+ella tiene que importar la clave pública nueva una vez.
 
 Más información acerca de esta funcionalidad disponible en la [documentación oficial](https://docs.saltproject.io/en/latest/ref/renderers/all/salt.renderers.gpg.html).
 
