@@ -1,10 +1,8 @@
-# Dockerized Salt Master
+# Containerized Salt Master
 
-<picture align="center">
-  <source media="(prefers-color-scheme: dark)" srcset="/social/docker-salt-master-banner-dark.png">
-  <source media="(prefers-color-scheme: light)" srcset="/social/docker-salt-master-banner-light.png">
-  <img alt="cdalvaro's docker-salt-master banner." src="/social/docker-salt-master-banner-light.png">
-</picture>
+<p align="center">
+  <img alt="Salt Master: containerized and ready to ship" src="/social/docker-salt-master-banner.svg">
+</p>
 
 <p align="center">
   <a href="https://docs.saltproject.io/en/latest/topics/releases/3007.18.html"><img alt="Salt Project" src="https://img.shields.io/badge/salt-3007.18%20sts-57BCAD.svg?logo=SaltProject"/></a>
@@ -17,7 +15,7 @@
 
 Other languages: [🇪🇸 Español](/docs/es-ES/README.md)
 
-Dockerfile to build a [Salt Project](https://saltproject.io) Master image for the Docker open source container platform.
+Container image to run a [Salt Project](https://saltproject.io) master on Docker or any other OCI-compatible runtime.
 
 `salt-master` is installed inside the image using the Salt Project repositories for Ubuntu as documented in the [official documentation](https://docs.saltproject.io/salt/install-guide/en/latest/topics/install-by-operating-system/linux-deb.html).
 
