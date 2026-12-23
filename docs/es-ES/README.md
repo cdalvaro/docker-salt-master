@@ -292,12 +292,12 @@ services:
     volumes:
       - ./config:/home/salt/data/config
     secrets:
-      - source: salt-master-key
+      - source: salt-master-pem-key
         target: master.pem
         uid: 1000 # Or $PUID if env variable established
         gid: 1000 # Or $PGID if env variable established
         mode: 0400
-      - source: salt-master-pub
+      - source: salt-master-pub-key
         target: master.pub
         uid: 1000 # Or $PUID if env variable established
         gid: 1000 # Or $PGID if env variable established
@@ -400,7 +400,7 @@ external_auth:
       - "@jobs"
 ```
 
-También puedes añadir diferentes tipos de atutenticación, como `ldap` o `mysql`. O añadir grupos específicos de usuarios a diferentes roles, indicando el nombre del grupo seguido de `%`. Por ejemplo, para autenticar a los usuarios `admins`:
+También puedes añadir diferentes tipos de autenticación, como `ldap` o `mysql`. O añadir grupos específicos de usuarios a diferentes roles, indicando el nombre del grupo seguido de `%`. Por ejemplo, para autenticar a los usuarios `admins`:
 
 ```yml
 external_auth:
@@ -419,7 +419,7 @@ Para autenticar usuarios via LDAP hay que configurar el acceso al servidor LDAP.
 ```yml
 auth.ldap.uri: ldaps://server.example.com # URI del servidor LDAP
 auth.ldap.basedn: "dc=server,dc=example,dc=com" # Búsqueda base DN
-auth.ldap.binddn: "uid={{ username }},dc=server,dc=exam,ple,dc=com" # El DN para autenticarse (el nombre de usuario se sustitye con la información de autenticación de la API)
+auth.ldap.binddn: "uid={{ username }},dc=server,dc=example,dc=com" # El DN para autenticarse (el nombre de usuario se sustituye con la información de autenticación de la API)
 auth.ldap.accountattributename: "uid" # El tipo de atributo de la cuenta de usuario
 auth.ldap.groupou: "" # Si no hay grupo, debe establecerse a vacío
 auth.ldap.groupclass: "person" # La clase objeto a buscar cuando se comprueba la pertenencia al grupo
@@ -917,7 +917,7 @@ prometheus_textfile.show_failed_states: True
 
 ### Mapeo de Host
 
-Por defecto, el contenedor está configurado para ejecutar `salt-master` como usuario y grupo `salt` con `uid` y `gid` `1000`. Desde el host los volúmenes de datos montados se mostrarán con propiedad del _usuario:grupo_ `1000:1000`. Esto tener efectos desfavorables si los ids no coinciden o si los permisos de los archivos montados son muy restrictivos. Especialmente el directorio de claves y sus contenidos.
+Por defecto, el contenedor está configurado para ejecutar `salt-master` como usuario y grupo `salt` con `uid` y `gid` `1000`. Desde el host los volúmenes de datos montados se mostrarán con propiedad del _usuario:grupo_ `1000:1000`. Esto puede tener efectos desfavorables si los ids no coinciden o si los permisos de los archivos montados son muy restrictivos. Especialmente el directorio de claves y sus contenidos.
 
 También, los procesos internos del contenedor se mostrarán como propiedad del usuario/grupo `1000`. Para evitar esto, el contenedor puede configurarse para mapear los `uid` y `gid` para que coincidan con los ids del host estableciendo las variables de entorno `PUID` y `PGID`. El siguiente comando asocia los ids para que coincidan con el usuario y grupo actual del host.
 
@@ -1307,7 +1307,7 @@ docker run --name salt_master_gui --detach \
 ```
 
 > [!NOTE]
-> El usuario usado en la sección `external_auth.pam` (`saltgui`) debe conincidir con el valor asignado a la variable de entorno `SALT_API_USER`.
+> El usuario usado en la sección `external_auth.pam` (`saltgui`) debe coincidir con el valor asignado a la variable de entorno `SALT_API_USER`.
 
 Si planeas usar un servicio de autenticación externa, como LDAP, consulta la sección [Autenticación Externa](#autenticación-externa).
 
@@ -1353,7 +1353,7 @@ A continuación puedes encontrar una lista con las opciones disponibles que pued
 | [`SALT_MASTER_PUBKEY_SIGNATURE`](https://docs.saltproject.io/en/latest/ref/configuration/master.html#master-pubkey-signature)         | El nombre del fichero en el directorio `pki` del master que contiene la firma pre-calculada de la clave pública. Por defecto: `master_pubkey_signature`.                                                                                                                                                                                                                                                                                                                      |
 | `SALT_MASTER_PUBKEY_SIGNATURE_FILE`                                                                                                   | La ruta del archivo con la firma pre-calculada de la clave pública de salt-master. La clave se copiará al directorio `pki` si no existe previamente un archivo con el nombre `SALT_MASTER_PUBKEY_SIGNATURE`. Útil para cargar el archivo usando _secrets_. Por defecto: _No establecida_.                                                                                                                                                                                     |
 | `SALT_GPG_PRIVATE_KEY_FILE`                                                                                                           | La ruta de la clave GPG privada para desencriptar contenidos. Útil para cargar la clave usando _secrets_. Por defecto: _No establecida_.                                                                                                                                                                                                                                                                                                                                      |
-| `SALT_GPG_PUBLIC_KEY_FILE`                                                                                                            | La ruta de la calve GPG pública para desencriptar contenidos. Útil para cargar la clave usando _secrets_. Por defecto: _No establecida_.                                                                                                                                                                                                                                                                                                                                      |
+| `SALT_GPG_PUBLIC_KEY_FILE`                                                                                                            | La ruta de la clave GPG pública para desencriptar contenidos. Útil para cargar la clave usando _secrets_. Por defecto: _No establecida_.                                                                                                                                                                                                                                                                                                                                      |
 | [`SALT_REACTOR_WORKER_THREADS`](https://docs.saltproject.io/en/latest/ref/configuration/master.html#reactor-worker-threads)           | El número de procesos de runner/wheel en el reactor. Por defecto: `10`.                                                                                                                                                                                                                                                                                                                                                                                                       |
 | [`SALT_WORKER_THREADS`](https://docs.saltproject.io/en/latest/ref/configuration/master.html#worker-threads)                           | El número de hilos para recibir comandos y respuestas de los minions conectados. Por defecto: `5`.                                                                                                                                                                                                                                                                                                                                                                            |
 | [`SALT_BASE_DIR`](https://docs.saltproject.io/en/latest/ref/configuration/master.html#file-roots)                                     | La ruta `base` en `file_roots` para buscar los directorios `salt` y `pillar`. Por defecto: `/home/salt/data/srv`.                                                                                                                                                                                                                                                                                                                                                             |

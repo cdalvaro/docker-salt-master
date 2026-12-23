@@ -307,12 +307,12 @@ services:
     volumes:
       - ./config:/home/salt/data/config
     secrets:
-      - source: salt-master-key
+      - source: salt-master-pem-key
         target: master.pem
         uid: 1000 # Or $PUID if env variable established
         gid: 1000 # Or $PGID if env variable established
         mode: 0400
-      - source: salt-master-pub
+      - source: salt-master-pub-key
         target: master.pub
         uid: 1000 # Or $PUID if env variable established
         gid: 1000 # Or $PGID if env variable established
@@ -443,7 +443,7 @@ To authenticate via LDAP you will need to configure salt to access your LDAP ser
 ```yml
 auth.ldap.uri: ldaps://server.example.com # Your LDAP server
 auth.ldap.basedn: "dc=server,dc=example,dc=com" # Search base DN (subtree scope).
-auth.ldap.binddn: "uid={{ username }},dc=server,dc=exam,ple,dc=com" # The DN to authenticate as (username is substituted from the API authentication information).
+auth.ldap.binddn: "uid={{ username }},dc=server,dc=example,dc=com" # The DN to authenticate as (username is substituted from the API authentication information).
 auth.ldap.accountattributename: "uid" # The user account attribute type
 auth.ldap.groupou: "" # Must be set to an empty string if not in use
 auth.ldap.groupclass: "person" # The object class to look at when checking group membership
@@ -733,7 +733,7 @@ entry to your `config/ssh.conf` file:
 ssh_ext_alternatives:
   python3.9: # Namespace: any name
     py-version: [3, 9]
-    path: /opt/salt-ssh/salt # The salt package of salt-master. It is an alias to the 'onedir' instalation.
+    path: /opt/salt-ssh/salt # The salt package of salt-master. It is an alias to the 'onedir' installation.
     auto_detect: True
     py_bin: /opt/salt-ssh/python3.9/bin/python-isolated
 ```
@@ -1089,7 +1089,7 @@ You can encrypt strings using the following example:
 echo -n 'Super secret pillar' | gpg --armor --batch --trust-model always --encrypt --recipient "${KEY_ID}"
 ```
 
-Or you can encrypt files using the example bellow:
+Or you can encrypt files using the example below:
 
 ```sh
 gpg --armor --batch --trust-model always --encrypt --recipient "${KEY_ID}" \
@@ -1476,7 +1476,7 @@ Where `salt-service` is one of: `salt-master` or `salt-api` (if `SALT_API_ENABLE
 
 ## 🔨 Contributing
 
-Everyone is wellcome to contribute to this project, and I really appreciate your support. So don't be shy!
+Everyone is welcome to contribute to this project, and I really appreciate your support. So don't be shy!
 
 Before you start making changes, read carefully the following notes in order to avoid issues.
 
