@@ -4,6 +4,10 @@ This file only reflects the changes that are made in this image.
 Please refer to the [Salt 3008.7 Release Notes](https://docs.saltproject.io/en/3008/topics/releases/3008.7.html)
 for the list of changes in SaltStack.
 
+**3008.7_3**
+
+- Fix the container not starting when the signing keys have to be generated and `SALT_MASTER_SIGN_KEY_NAME` or `SALT_MASTER_PUBKEY_SIGNATURE` have a custom value. `app:gen-signed-keys` failed too.
+
 **3008.7_2**
 
 - Fix `SALT_MASTER_SIGN_PUBKEY=true` (lowercase) being only partially applied: Salt signed the replies, but the keys from `SALT_MASTER_SIGN_KEY_FILE` were ignored and the built-in `salt-minion` could not authenticate the master. Docker Compose turns an unquoted `True` into `true`, so the example in the README was affected.
