@@ -318,7 +318,7 @@ services:
         gid: 1000 # Or $PGID if env variable established
         mode: 0644
     environment:
-      SALT_MASTER_SIGN_PUBKEY: True
+      SALT_MASTER_SIGN_PUBKEY: "True"
       SALT_MASTER_KEY_FILE: /run/secrets/master
       SALT_MASTER_SIGN_KEY_FILE: /run/secrets/master_sign
       SALT_MASTER_PUBKEY_SIGNATURE_FILE: /run/secrets/master_pubkey_signature

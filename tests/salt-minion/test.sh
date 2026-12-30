@@ -47,10 +47,12 @@ cleanup || error "Unable to stop previour container"
 # Test salt-minion test.ping with master signed keys
 echo "==> Starting docker-salt-master (${PLATFORM}) with salt-minion enabled and master signed keys ..."
 mkdir -p "${KEYS_DIR}"
+# Lowercase, as Docker Compose passes an unquoted `True`. It needs new keys: with the ones from a previous run,
+# the minion already trusts the master and does not verify its signature.
 start_container_and_wait \
   --env SALT_MINION_ENABLED=True \
   --env SALT_MINION_ID \
-  --env SALT_MASTER_SIGN_PUBKEY=True \
+  --env SALT_MASTER_SIGN_PUBKEY=true \
   --volume "${KEYS_DIR}":/home/salt/data/keys || error "container started"
 ok "container started"
 

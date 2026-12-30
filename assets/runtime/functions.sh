@@ -560,7 +560,7 @@ function setup_salt_keys() {
   find "${SALT_KEYS_DIR}" -type d -exec chown "${SALT_USER}": {} \;
 
   setup_master_keys
-  [[ "${SALT_MASTER_SIGN_PUBKEY}" == True ]] && _setup_master_sign_keys
+  [[ "${SALT_MASTER_SIGN_PUBKEY,,}" == true ]] && _setup_master_sign_keys
   _setup_gpgkeys
 
   log_info "Setting up salt-master's keys permissions ..."
@@ -882,7 +882,7 @@ function configure_salt_minion() {
   # Setup keys
   setup_keys_for_service minion SALT_MINION_KEY_FILE "${SALT_MINION_KEYS_DIR}"
 
-  if [[ "${SALT_MASTER_SIGN_PUBKEY}" == True ]]; then
+  if [[ "${SALT_MASTER_SIGN_PUBKEY,,}" == true ]]; then
     # Copy master_sign.pub into the pki minion directory
     log_info " ==> Copying master_sign.pub ..."
     if [[ ! -f "${SALT_KEYS_DIR}/${SALT_MASTER_SIGN_KEY_NAME}.pub" ]]; then
