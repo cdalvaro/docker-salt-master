@@ -4,6 +4,10 @@ This file only reflects the changes that are made in this image.
 Please refer to the [Salt 3008.7 Release Notes](https://docs.saltproject.io/en/3008/topics/releases/3008.7.html)
 for the list of changes in SaltStack.
 
+**3008.7_2**
+
+- Fix `SALT_MASTER_SIGN_PUBKEY=true` (lowercase) being only partially applied: Salt signed the replies, but the keys from `SALT_MASTER_SIGN_KEY_FILE` were ignored and the built-in `salt-minion` could not authenticate the master. Docker Compose turns an unquoted `True` into `true`, so the example in the README was affected.
+
 **3008.7_1**
 
 - Fix the built-in `salt-minion` not connecting when its keys are provided with `SALT_MINION_KEY_FILE`. Salt 3008 ignores symlinked keys, so they are now copied into `keys/SALT_MINION_ID/`, as is already done with the master keys. If that directory already has different keys, they take precedence and a warning is logged, instead of stopping the container.

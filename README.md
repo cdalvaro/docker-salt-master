@@ -33,7 +33,7 @@ Automated builds of the image are available on
 the recommended method of installation.
 
 ```sh
-docker pull ghcr.io/cdalvaro/docker-salt-master:3008.7
+docker pull ghcr.io/cdalvaro/docker-salt-master:3008.7_2
 ```
 
 You can also pull the `latest` tag, which is built from the repository `HEAD`
@@ -55,7 +55,7 @@ These images are also available from:
 The current LTS (Long Term Support) Salt version is also available through the explicit version tag.
 
 ```sh
-docker pull ghcr.io/cdalvaro/docker-salt-master:3008.7
+docker pull ghcr.io/cdalvaro/docker-salt-master:3008.7_2
 ```
 
 There are also specific tags for LTS and STS versions:
@@ -69,13 +69,13 @@ There are also specific tags for LTS and STS versions:
 #### Available Tags
 
 - `latest`
-- `3008.7`, `lts`
+- `3008.7_2`, `lts`
 - `3007.18_3`, `sts`
 
 All versions have their SaltGUI counterparts:
 
 - `latest-gui`
-- `3008.7-gui`, `lts-gui`
+- `3008.7_2-gui`, `lts-gui`
 - `3007.18_3-gui`, `sts-gui`
 
 ### Build From Source
@@ -333,7 +333,7 @@ services:
         gid: 1000 # Or $PGID if env variable established
         mode: 0644
     environment:
-      SALT_MASTER_SIGN_PUBKEY: True
+      SALT_MASTER_SIGN_PUBKEY: "True"
       SALT_MASTER_KEY_FILE: /run/secrets/master
       SALT_MASTER_SIGN_KEY_FILE: /run/secrets/master_sign
       SALT_MASTER_PUBKEY_SIGNATURE_FILE: /run/secrets/master_pubkey_signature
