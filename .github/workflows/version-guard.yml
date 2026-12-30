@@ -16,13 +16,16 @@ on:
       - .github/workflows/ci_tools.sh
       - tests/**
 
+permissions:
+  contents: read
+
 jobs:
   image-revision:
     name: IMAGE_REVISION reset
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
