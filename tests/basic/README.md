@@ -13,5 +13,6 @@ Checks performed by `tests/basic/test.sh`:
 - **salt home permissions** - Checks that the `${SALT_HOME}` directory is owned by the `salt` user and group.
 - **salt user id** - Verifies that the UID of the `salt` user inside the container matches the host `PUID`.
 - **salt group id** - Verifies that the GID of the `salt` group inside the container matches the host `PGID`.
+- **log files permissions** - Verifies that the existing and new log files in `logs/salt` have mode `640`.
 - **no ubuntu user inside the container** - Confirms that the `ubuntu` system user is not present inside the container.
 - **no ubuntu group inside the container** - Confirms that the `ubuntu` system group is not present inside the container.

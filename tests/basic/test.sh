@@ -15,6 +15,10 @@ COMMON_FILE="${SCRIPT_PATH}/../lib/common.sh"
 source "${COMMON_FILE}"
 trap cleanup EXIT
 
+# Log file from a previous run, with the mode set by older images
+mkdir -p "${LOGS_DIR}/salt"
+install -m 755 /dev/null "${LOGS_DIR}/salt/master.1"
+
 # Run test instance
 echo "==> Starting docker-salt-master (${PLATFORM}) ..."
 start_container_and_wait || error "container started"
@@ -80,6 +84,10 @@ CURRENT_PUID="$(docker-exec bash -c 'id -u salt')"
 CURRENT_PGID="$(docker-exec bash -c 'id -g salt')"
 check_equal "${CURRENT_PUID}" "${EXPECTED_PUID}" "salt user id"
 check_equal "${CURRENT_PGID}" "${EXPECTED_PGID}" "salt group id"
+
+echo "==> Checking log files permissions ..."
+check_equal "$(stat -c %a "${LOGS_DIR}/salt/master.1")" 640 "existing log file mode"
+check_equal "$(stat -c %a "${LOGS_DIR}/salt/master")" 640 "new log file mode"
 
 echo "==> Checking there is not ubuntu user/group ..."
 docker-exec bash -c 'getent passwd ubuntu >/dev/null 2>&1' && error "ubuntu user is present inside the container"

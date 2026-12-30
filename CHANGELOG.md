@@ -4,6 +4,10 @@ This file only reflects the changes that are made in this image.
 Please refer to the [Salt 3008.7 Release Notes](https://docs.saltproject.io/en/3008/topics/releases/3008.7.html)
 for the list of changes in SaltStack.
 
+**3008.7_7**
+
+- Fix the log files being readable by any user of the host, and executable, after a restart. They now keep the mode used by Salt (`0640`). If you read them from the host, do it with the user set in `PUID`.
+
 **3008.7_6**
 
 - Fix `salt-api` deleting all the files in `/etc/pki/tls/certs` on every start, including the ones mounted from the host. Existing certificates are now used and never modified, so you can provide your own or keep the generated one.

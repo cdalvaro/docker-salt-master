@@ -1023,7 +1023,9 @@ function initialize_datadir() {
   mkdir -p "${SALT_LOGS_DIR}/salt" "${SALT_LOGS_DIR}/supervisor" /var/log
   ln -sfnv "${SALT_LOGS_DIR}/salt" /var/log/salt
 
-  chmod -R 0755 "${SALT_LOGS_DIR}"
+  # Same mode that Salt and logrotate use to create the log files
+  find "${SALT_LOGS_DIR}" -type d -exec chmod 0755 {} +
+  find "${SALT_LOGS_DIR}" -type f -exec chmod 0640 {} +
   chown -R "${SALT_USER}:${SALT_USER}" "${SALT_LOGS_DIR}"
 }
 
