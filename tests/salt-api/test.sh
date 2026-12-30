@@ -103,11 +103,16 @@ export SALT_API_USER_PASS_FILE=salt_api_user_pass
 echo -n "${SALTAPI_PASS}" >"./${SALT_API_USER_PASS_FILE}"
 start_container_and_wait \
   --publish 8000:8000 \
+  --env DEBUG=True \
   --env SALT_API_ENABLED=True \
   --env SALT_API_USER_PASS_FILE="/run/secrets/${SALT_API_USER_PASS_FILE}" \
   --volume "$(pwd)/${SALT_API_USER_PASS_FILE}":/run/secrets/${SALT_API_USER_PASS_FILE}:ro ||
   error "container started"
 ok "container started"
+
+# DEBUG=True traces every command, but the password must not be there
+assert_log_contains "+ configure_salt_api" "startup is traced with DEBUG=True"
+assert_log_not_contains "${SALTAPI_PASS}" "salt-api password is not logged with DEBUG=True"
 
 # Test salt-api authentication
 echo "==> Getting salt-api token (pass via file) ..."
