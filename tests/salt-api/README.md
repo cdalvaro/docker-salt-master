@@ -8,7 +8,8 @@ Checks:
   - A valid token is returned by `POST /login` via `curl`.
   - A `runner/test.stream` command executed via `curl` returns a successful response.
 
-- **Authentication via `SALT_API_USER_PASS_FILE`** - Starts the container with the API user password supplied as a mounted secret file via `SALT_API_USER_PASS_FILE`, and verifies that:
+- **Authentication via `SALT_API_USER_PASS_FILE`** - Starts the container with the API user password supplied as a mounted secret file via `SALT_API_USER_PASS_FILE` and `DEBUG=True`, and verifies that:
+  - The startup is traced, but the password is not in the container log.
   - A valid token is returned by `POST /login` via `curl`.
   - A `runner/test.stream` command executed via `curl` returns a successful response.
 

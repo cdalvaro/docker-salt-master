@@ -644,6 +644,9 @@ function configure_salt_api() {
   [[ ${SALT_API_ENABLED,,} == true || -n "${SALTGUI_VERSION}" ]] || return 0
 
   if [[ -n "${SALT_API_USER}" ]]; then
+    # Keep the password out of the logs when DEBUG enables xtrace. It is restored when the function returns.
+    local -
+    set +o xtrace
 
     if [[ ${SALT_API_USER} == "${SALT_USER}" ]]; then
       log_error "SALT_API_USER cannot be the same as '${SALT_USER}'."
