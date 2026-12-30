@@ -18,9 +18,10 @@ supervisord and that the container log does **not** contain the Salt 3008.0
   - `master_sign.pem` — mode `400`, owned by `salt` user
   - `master_sign.pub` — mode `644`, owned by `salt` user
 - `master.pem` and `master_sign.pem` are **regular files (not symlinks)**.
-- `app:gen-signed-keys` runs successfully and outputs the generated keys directory path.
+- `app:gen-signed-keys` runs successfully with custom `SALT_MASTER_SIGN_KEY_NAME` and
+  `SALT_MASTER_PUBKEY_SIGNATURE`, and outputs the generated keys directory path.
 - The generated signed keys directory exists under `keys/generated/` with the
-  expected files and permissions.
+  expected files (using the custom names) and permissions.
 
 ## Scenario 2 — Secret provided, fresh keys volume
 

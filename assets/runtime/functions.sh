@@ -198,13 +198,13 @@ function gen_signed_keys() {
 
   # Move keys
   exec_as_salt mkdir -p "${output_dir}"
-  mv "${generated_keys_dir}/master_sign".{pem,pub} "${output_dir}/"
-  mv "${generated_keys_dir}/master_pubkey_signature" "${output_dir}/"
+  mv "${generated_keys_dir}/${SALT_MASTER_SIGN_KEY_NAME}".{pem,pub} "${output_dir}/"
+  mv "${generated_keys_dir}/${SALT_MASTER_PUBKEY_SIGNATURE}" "${output_dir}/"
 
   # Fix permissions on generated keys
-  chmod 400 "${output_dir}/master_sign.pem"
-  chmod 644 "${output_dir}/master_sign.pub"
-  chmod 644 "${output_dir}/master_pubkey_signature"
+  chmod 400 "${output_dir}/${SALT_MASTER_SIGN_KEY_NAME}.pem"
+  chmod 644 "${output_dir}/${SALT_MASTER_SIGN_KEY_NAME}.pub"
+  chmod 644 "${output_dir}/${SALT_MASTER_PUBKEY_SIGNATURE}"
 
   # Cleanup
   rm -rf "${generated_keys_dir}"

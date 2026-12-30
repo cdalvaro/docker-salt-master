@@ -122,10 +122,13 @@ assert_regular_file "${KEYS_DIR}/master.pem" "master.pem is a regular file"
 assert_regular_file "${KEYS_DIR}/master_sign.pem" "master_sign.pem is a regular file"
 assert_log_not_contains "is not a valid key path" "no SaltCacheError in log"
 
-# Test app:gen-signed-keys
-echo "==> Creating signed keys with app:gen-signed-keys ..."
+# Test app:gen-signed-keys with custom names. There are no signing keys with those names yet, so they are also
+# generated during the container startup.
+echo "==> Creating signed keys with app:gen-signed-keys and custom names ..."
 GEN_SIGNED_KEYS_OUTPUT=$(docker run --rm \
   --env SALT_MASTER_SIGN_PUBKEY=True \
+  --env SALT_MASTER_SIGN_KEY_NAME=custom_sign \
+  --env SALT_MASTER_PUBKEY_SIGNATURE=custom_pubkey_signature \
   --env PUID="${USER_UID}" --env PGID="${USER_GID}" \
   --volume "${KEYS_DIR}":/home/salt/data/keys \
   --platform "${PLATFORM}" "${IMAGE_NAME}" app:gen-signed-keys)
@@ -134,6 +137,7 @@ echo "${GEN_SIGNED_KEYS_OUTPUT}"
 
 [[ ${RETURN_CODE} == 0 ]] || error "app:gen-signed-keys"
 ok "app:gen-signed-keys"
+assert_regular_file "${KEYS_DIR}/custom_sign.pem" "custom_sign.pem generated during startup"
 
 # Check generated keys directory
 EXPECTED_DIRECTORY=$(find "${KEYS_DIR}"/generated -type d | tail -n1)
@@ -145,9 +149,9 @@ echo "==> Checking signed keys permissions ..."
 KEYS_PERMISSIONS="$(find "${SIGNED_KEYS_DIRECTORY}" -type f -exec stat -c "%n %a %u:%g" {} \; | sort)"
 EXPECTED_PERMISSIONS=$(
   cat <<EOF
-${SIGNED_KEYS_DIRECTORY}/master_pubkey_signature 644 ${USER_UID}:${USER_GID}
-${SIGNED_KEYS_DIRECTORY}/master_sign.pem 400 ${USER_UID}:${USER_GID}
-${SIGNED_KEYS_DIRECTORY}/master_sign.pub 644 ${USER_UID}:${USER_GID}
+${SIGNED_KEYS_DIRECTORY}/custom_pubkey_signature 644 ${USER_UID}:${USER_GID}
+${SIGNED_KEYS_DIRECTORY}/custom_sign.pem 400 ${USER_UID}:${USER_GID}
+${SIGNED_KEYS_DIRECTORY}/custom_sign.pub 644 ${USER_UID}:${USER_GID}
 EOF
 )
 check_equal "${KEYS_PERMISSIONS}" "${EXPECTED_PERMISSIONS}" "keys permissions"
