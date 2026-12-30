@@ -30,7 +30,7 @@ Para otros métodos de instalación de `salt-master`, por favor consulta la [gu�
 Todas las imágenes están disponibles en el [Registro de Contenedores de GitHub](https://github.com/cdalvaro/docker-salt-master/pkgs/container/docker-salt-master) y es el método recomendado para la instalación.
 
 ```sh
-docker pull ghcr.io/cdalvaro/docker-salt-master:3008.7_6
+docker pull ghcr.io/cdalvaro/docker-salt-master:3008.7_7
 ```
 
 También puedes obtener la imagen `latest`, que se construye a partir del repositorio `HEAD`.
@@ -52,7 +52,7 @@ Estas imágenes están también disponibles en:
 La versión LTS (Long Term Support) actual de Salt también está disponible mediante la etiqueta de versión explícita.
 
 ```sh
-docker pull ghcr.io/cdalvaro/docker-salt-master:3008.7_6
+docker pull ghcr.io/cdalvaro/docker-salt-master:3008.7_7
 ```
 
 También existen etiquetas específicas para las versiones LTS y STS:
@@ -66,13 +66,13 @@ También existen etiquetas específicas para las versiones LTS y STS:
 #### Tags Disponibles
 
 - `latest`
-- `3008.7_6`, `lts`
+- `3008.7_7`, `lts`
 - `3007.18_3`, `sts`
 
 Todas las versiones tienen su compañera con SaltGUI:
 
 - `latest-gui`
-- `3008.7_6-gui`, `lts-gui`
+- `3008.7_7-gui`, `lts-gui`
 - `3007.18_3-gui`, `sts-gui`
 
 ### Construir Desde la Fuente
@@ -1171,7 +1171,8 @@ La salida de `salt-master` se redirige directamente al `stdout` y `stderr` del c
 
 Dentro del directorio puedes encontrar los logs de `supervisor/` y `salt/`.
 
-Puedes acceder a todos los logs montando el volumen: `/home/salt/data/logs/`.
+Puedes acceder a todos los logs montando el volumen: `/home/salt/data/logs/`. Los logs de Salt tienen
+permisos `0640`, así que léelos desde el host con el usuario indicado en `PUID`.
 
 ```sh
 docker run --name salt_master --detach \
