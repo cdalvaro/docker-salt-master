@@ -189,6 +189,8 @@ function gen_signed_keys() {
   ## when this directory is mounted from the host.
   cp "${SALT_ROOT_DIR}/master" "${generated_keys_dir}/"
   sed -i "s#${SALT_KEYS_DIR}#${generated_keys_dir}#" "${generated_keys_dir}/master"
+  # salt-key can not generate the signature with this option enabled: it would look for it first
+  sed -i 's/^master_use_pubkey_signature:.*/master_use_pubkey_signature: False/' "${generated_keys_dir}/master"
 
   # Create keys
   salt-key --gen-signature --auto-create --user "${SALT_USER}" \
@@ -607,7 +609,8 @@ function configure_salt_master() {
     GNUPGHOME
 
   # Update keys configuration
-  update_template "${SALT_ROOT_DIR}/master" \
+  # SALT_MASTER_USE_PUBKEY_SIGNATURE is applied by initialize_system, once all the keys have been generated
+  SALT_MASTER_USE_PUBKEY_SIGNATURE=False update_template "${SALT_ROOT_DIR}/master" \
     SALT_MASTER_SIGN_PUBKEY \
     SALT_MASTER_SIGN_KEY_NAME \
     SALT_MASTER_PUBKEY_SIGNATURE \
@@ -1240,6 +1243,8 @@ function initialize_system() {
   configure_salt_api
   configure_salt_exporter
   configure_salt_minion
+  # salt-key can not generate keys with this option enabled: it looks for the signature in the output directory
+  sed -i "s/^master_use_pubkey_signature:.*/master_use_pubkey_signature: ${SALT_MASTER_USE_PUBKEY_SIGNATURE}/" "${SALT_ROOT_DIR}/master"
   configure_salt_formulas
   configure_config_reloader
   install_python_additional_packages

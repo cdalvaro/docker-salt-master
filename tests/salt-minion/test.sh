@@ -53,6 +53,7 @@ start_container_and_wait \
   --env SALT_MINION_ENABLED=True \
   --env SALT_MINION_ID \
   --env SALT_MASTER_SIGN_PUBKEY=true \
+  --env SALT_MASTER_USE_PUBKEY_SIGNATURE=True \
   --volume "${KEYS_DIR}":/home/salt/data/keys || error "container started"
 ok "container started"
 

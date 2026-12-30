@@ -4,6 +4,10 @@ This file only reflects the changes that are made in this image.
 Please refer to the [Salt 3008.7 Release Notes](https://docs.saltproject.io/en/3008/topics/releases/3008.7.html)
 for the list of changes in SaltStack.
 
+**3008.7_5**
+
+- Fix the container not starting with `SALT_MASTER_USE_PUBKEY_SIGNATURE=True` when any key has to be generated. `app:gen-signed-keys` did not generate the keys either.
+
 **3008.7_4**
 
 - Fix the `SALT_API_USER` password being written to the container log when `DEBUG=True`.

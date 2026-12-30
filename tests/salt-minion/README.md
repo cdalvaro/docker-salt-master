@@ -6,7 +6,7 @@ Checks:
   - The `salt-minion` process is running inside the container.
   - `test.version` returns the expected Salt version for the minion.
 
-- **Built-in minion with signed keys** - Starts the container with `SALT_MINION_ENABLED=True`, `SALT_MASTER_SIGN_PUBKEY=true` (in lowercase, as Docker Compose passes an unquoted `True`), and a mounted keys directory, and verifies that:
+- **Built-in minion with signed keys** - Starts the container with `SALT_MINION_ENABLED=True`, `SALT_MASTER_SIGN_PUBKEY=true` (in lowercase, as Docker Compose passes an unquoted `True`), `SALT_MASTER_USE_PUBKEY_SIGNATURE=True`, and a mounted empty keys directory, and verifies that:
   - The minion keys directory (`keys/<SALT_MINION_ID>/`) is created inside the mounted keys volume.
   - `test.ping` returns `True` for the built-in minion.
 
