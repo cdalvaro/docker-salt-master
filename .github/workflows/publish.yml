@@ -5,9 +5,9 @@ on:
     branches:
       - main
     paths-ignore:
-      - "./**/*.md"
-      - "docs/"
-      - "social/"
+      - "**/*.md"
+      - "docs/**"
+      - "social/**"
       - ".editorconfig"
       - ".gitignore"
       - ".shellcheckrc"
