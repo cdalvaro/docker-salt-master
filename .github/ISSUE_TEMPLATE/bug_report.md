@@ -31,7 +31,7 @@ The full log with the outputted error.
 
 - Host OS: [e.g. `uname -a`]
 - Docker: [e.g. `docker --version`]
-- Image tag: [e.g. `3008.7_5`, `3007.18_3`]
+- Image tag: [e.g. `3008.7_6`, `3007.18_3`]
 
 **Additional context**
 

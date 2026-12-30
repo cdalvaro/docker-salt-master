@@ -33,7 +33,7 @@ Automated builds of the image are available on
 the recommended method of installation.
 
 ```sh
-docker pull ghcr.io/cdalvaro/docker-salt-master:3008.7_5
+docker pull ghcr.io/cdalvaro/docker-salt-master:3008.7_6
 ```
 
 You can also pull the `latest` tag, which is built from the repository `HEAD`
@@ -55,7 +55,7 @@ These images are also available from:
 The current LTS (Long Term Support) Salt version is also available through the explicit version tag.
 
 ```sh
-docker pull ghcr.io/cdalvaro/docker-salt-master:3008.7_5
+docker pull ghcr.io/cdalvaro/docker-salt-master:3008.7_6
 ```
 
 There are also specific tags for LTS and STS versions:
@@ -69,13 +69,13 @@ There are also specific tags for LTS and STS versions:
 #### Available Tags
 
 - `latest`
-- `3008.7_5`, `lts`
+- `3008.7_6`, `lts`
 - `3007.18_3`, `sts`
 
 All versions have their SaltGUI counterparts:
 
 - `latest-gui`
-- `3008.7_5-gui`, `lts-gui`
+- `3008.7_6-gui`, `lts-gui`
 - `3007.18_3-gui`, `sts-gui`
 
 ### Build From Source
@@ -372,9 +372,16 @@ master configuration file:
 ```yml
 rest_cherrypy:
   port: 8000
-  ssl_crt: /etc/pki/tls/certs/docker-salt-master.crt
-  ssl_key: /etc/pki/tls/certs/docker-salt-master.key
+  ssl_crt: /etc/pki/tls/certs/localhost.crt
+  ssl_key: /etc/pki/tls/certs/localhost.key
 ```
+
+The certificate is issued for the name (or IP address) set in `SALT_API_CERT_CN`, `localhost` by default, which is also
+the name of the files. A new one is generated each time the container is created. To keep it, mount a directory in
+`/etc/pki/tls/certs`.
+
+To use your own certificate, place `<SALT_API_CERT_CN>.crt` and `<SALT_API_CERT_CN>.key` in that directory. Existing
+files are never modified, so make sure that the `salt` user (`PUID`) can read them.
 
 The container exposes port `8000` by default, although you can map this port to whatever port you like in
 your `docker run` command:

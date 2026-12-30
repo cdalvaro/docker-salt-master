@@ -4,6 +4,11 @@ This file only reflects the changes that are made in this image.
 Please refer to the [Salt 3008.7 Release Notes](https://docs.saltproject.io/en/3008/topics/releases/3008.7.html)
 for the list of changes in SaltStack.
 
+**3008.7_6**
+
+- Fix `salt-api` deleting all the files in `/etc/pki/tls/certs` on every start, including the ones mounted from the host. Existing certificates are now used and never modified, so you can provide your own or keep the generated one.
+- Add the `subjectAltName` extension to the self-signed certificate of `salt-api`. Without it, browsers and other clients, like those written in Go, reject the certificate even if it is trusted.
+
 **3008.7_5**
 
 - Fix the container not starting with `SALT_MASTER_USE_PUBKEY_SIGNATURE=True` when any key has to be generated. `app:gen-signed-keys` did not generate the keys either.
