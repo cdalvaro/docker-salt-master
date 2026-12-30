@@ -4,6 +4,11 @@ This file only reflects the changes that are made in this image.
 Please refer to the [Salt 3008.7 Release Notes](https://docs.saltproject.io/en/3008/topics/releases/3008.7.html)
 for the list of changes in SaltStack.
 
+**3008.7_1**
+
+- Fix the built-in `salt-minion` not connecting when its keys are provided with `SALT_MINION_KEY_FILE`. Salt 3008 ignores symlinked keys, so they are now copied into `keys/SALT_MINION_ID/`, as is already done with the master keys. If that directory already has different keys, they take precedence and a warning is logged, instead of stopping the container.
+- Master and minion keys provided via secrets no longer need to be readable by the `salt` user (GPG keys still do).
+
 **3008.7**
 
 - Update `salt-master` to `3008.7`.

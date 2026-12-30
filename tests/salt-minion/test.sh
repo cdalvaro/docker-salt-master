@@ -17,6 +17,7 @@ trap cleanup EXIT
 
 export SALT_MINION_ID=test.builtin.minion
 KEYS_DIR="${SCRIPT_PATH}/keys"
+SECRETS_DIR="${SCRIPT_PATH}/secrets"
 
 # Run test instance
 echo "==> Starting docker-salt-master (${PLATFORM}) with salt-minion enabled ..."
@@ -99,3 +100,29 @@ echo "==> Test salt-minion pyenv configuration ..."
 TEST_PYENV_OUTPUT="$(salt --out=json "${SALT_MINION_ID}" config.get 'pyenv.root' || error "salt-minion config.get pyenv.root")"
 PYENV_ROOT_PATH="$(echo -n "${TEST_PYENV_OUTPUT}" | jq -rM --arg mID "${SALT_MINION_ID}" '.[$mID]')"
 check_equal "${PYENV_ROOT_PATH}" "${EXPECTED_PYENV_ROOT_PATH}" "salt-minion pyenv configuration"
+
+# Stop container
+echo "==> Stopping previous container ..."
+cleanup || error "Unable to stop previour container"
+
+# Test salt-minion with keys provided via secrets.
+# The secret is only readable by root, and the keys directory is not mounted (as recommended in the README).
+echo "==> Starting docker-salt-master (${PLATFORM}) with SALT_MINION_KEY_FILE ..."
+sudo rm -rf "${SECRETS_DIR}"
+mkdir -p "${SECRETS_DIR}"
+sudo install -o root -g root -m 400 "${KEYS_DIR}/${SALT_MINION_ID}"/minion.{pem,pub} "${SECRETS_DIR}/"
+start_container_and_wait \
+  --env SALT_MINION_ENABLED=True \
+  --env SALT_MINION_ID \
+  --env SALT_MINION_KEY_FILE=/run/secrets/minion \
+  --volume "${SECRETS_DIR}":/run/secrets:ro || error "container started"
+ok "container started"
+
+echo "==> Test salt-minion uses the provided keys ..."
+docker-exec cmp /run/secrets/minion.pem "/home/salt/data/keys/${SALT_MINION_ID}/minion.pem" || error "salt-minion keys match the secret"
+ok "salt-minion keys match the secret"
+wait_for_minion "${SALT_MINION_ID}" || error "salt-minion ready with keys from secrets"
+salt "${SALT_MINION_ID}" test.ping || error "salt-minion test.ping with keys from secrets"
+ok "salt-minion test.ping with keys from secrets"
+
+sudo rm -rf "${SECRETS_DIR}"

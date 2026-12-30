@@ -480,6 +480,10 @@ Para hacerlo, debes establecer la variable de entorno `SALT_MINION_KEY_FILE`,
 apuntando a la ruta dentro del contenedor de los archivos del par de claves del minion {pem,pub} sin extensiones.
 
 Las claves del minion se almacenarán en el directorio `keys/SALT_MINION_ID/`.
+Las claves proporcionadas mediante _secrets_ se **copian** en ese directorio. Si quieres que la clave privada no acabe en
+un almacenamiento persistente, no montes el volumen de claves completo: monta sólo los subdirectorios que necesites,
+como `keys/minions`.
+Si el directorio ya contiene unas claves distintas, se usarán esas y se registrará un `WARN`.
 
 Este minion puede configurarse de la misma manera que el master.
 Puedes añadir tus archivos de configuración personalizados dentro de un directorio `minion_config/`

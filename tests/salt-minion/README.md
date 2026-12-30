@@ -13,3 +13,7 @@ Checks:
 - **Built-in minion with custom configuration** - Starts the container reusing the previous keys and a mounted `minion_config` directory containing a custom `pyenv.conf`, and verifies that:
   - `test.ping` still returns `True` (keys are correctly reused).
   - `config.get pyenv.root` returns the custom path defined in `pyenv.conf`.
+
+- **Built-in minion with keys from secrets** - Starts the container with `SALT_MINION_KEY_FILE` pointing to a key pair only readable by root, without mounting the keys directory, and verifies that:
+  - The keys in `keys/<SALT_MINION_ID>/` match the secret.
+  - `test.ping` returns `True` for the built-in minion.
