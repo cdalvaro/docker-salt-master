@@ -509,6 +509,9 @@ To do that, you have to set the env variable `SALT_MINION_KEY_FILE`,
 pointing to the path inside the container of the minion-key-pair {pem,pub} files without extensions.
 
 Minion's keys will be stored inside the `keys/SALT_MINION_ID/` directory.
+Keys provided via secrets are **copied** there, so the same recommendation as for the master keys applies:
+[do not bind-mount the whole keys volume](#working-with-secrets) if you want to keep the private key off persistent storage.
+If the directory already contains different keys, those are used and a `WARN` is logged.
 
 This minion can be configured in the same way as the master.
 You can add your custom configuration files inside a `minion_config/` directory

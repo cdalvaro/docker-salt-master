@@ -230,22 +230,6 @@ function _check_key_pair_exists() {
 }
 
 #---  FUNCTION  -------------------------------------------------------------------------------------------------------
-#          NAME:  _symlink_key_pair_files
-#   DESCRIPTION:  Create symlinks for the given key-pair files.
-#     ARGUMENTS:
-#           - 1: The source key-pair file
-#           - 2: The target key-pair file
-#
-#----------------------------------------------------------------------------------------------------------------------
-function _symlink_key_pair_files() {
-  local source_key_pair="$1"
-  local target_key_pair="$2"
-
-  ln -sfn "${source_key_pair}.pem" "${target_key_pair}.pem"
-  ln -sfn "${source_key_pair}.pub" "${target_key_pair}.pub"
-}
-
-#---  FUNCTION  -------------------------------------------------------------------------------------------------------
 #          NAME:  _copy_secret
 #   DESCRIPTION:  Copy a secret file as a regular file into pki_dir with the
 #                 given mode, owned by the salt user.
@@ -259,9 +243,8 @@ function _copy_secret() {
   local target_file="$2"
   local mode="$3"
 
-  exec_as_salt cp -fL "${source_file}" "${target_file}"
-  chmod "${mode}" "${target_file}"
-  chown "${SALT_USER}": "${target_file}"
+  # Read as root: the secret may not be readable by the salt user.
+  install -o "${SALT_USER}" -g "${SALT_USER}" -m "${mode}" "${source_file}" "${target_file}"
 }
 
 #---  FUNCTION  -------------------------------------------------------------------------------------------------------
@@ -301,7 +284,7 @@ function _warn_secret_ignored() {
 
 #---  FUNCTION  -------------------------------------------------------------------------------------------------------
 #          NAME:  _provision_key_pair
-#   DESCRIPTION:  Provision a master key-pair from a complete externally
+#   DESCRIPTION:  Provision a service key-pair from a complete externally
 #                 provided (secret) key-pair, honouring the Salt 3008.0
 #                 constraint that keys in pki_dir must be regular files.
 #
@@ -310,7 +293,7 @@ function _warn_secret_ignored() {
 #     ARGUMENTS:
 #           - 1: Source (secret) key-pair file without suffix
 #           - 2: Target key-pair file without suffix (inside pki_dir)
-#           - 3: Human-readable label (e.g. master, master_sign)
+#           - 3: Human-readable label (e.g. master, master_sign, minion)
 #           - 4: Name of the env variable that provided the secret
 #----------------------------------------------------------------------------------------------------------------------
 function _provision_key_pair() {
@@ -413,8 +396,9 @@ function setup_master_keys() {
 #---  FUNCTION  -------------------------------------------------------------------------------------------------------
 #          NAME:  setup_keys_for_service
 #   DESCRIPTION:  Setup keys for the given service.
-#                 If a key-pair is provided via env variable, it will be used.
-#                 Otherwise, it will be generated.
+#                 If a key-pair is provided via env variable, it is copied into
+#                 the keys directory (see _provision_key_pair). Otherwise the
+#                 existing key-pair is kept, or a new one is generated.
 #     ARGUMENTS:
 #           - 1: The service name: master, minion
 #           - 2: The env variable name with the key-pair file path: SALT_MASTER_KEY_FILE, SALT_MINION_KEY_FILE
@@ -429,6 +413,7 @@ function setup_keys_for_service() {
   log_info " ==> Setting up salt-${service} keys ..."
 
   local key_pair_file="${!key_file_env_var}"
+  local target_key_pair="${keys_dir}/${service}"
   if [[ -n "${key_pair_file}" ]]; then
     # shellcheck disable=SC2310
     _check_key_pair_exists "${key_pair_file}" || return 1
@@ -436,31 +421,18 @@ function setup_keys_for_service() {
 
   exec_as_salt mkdir -p "${keys_dir}"
 
-  if [[ ! -f "${keys_dir}/${service}.pem" ]]; then
-    if [[ -n "${key_pair_file}" ]]; then
-      # Link service keys provided via external files
-      local target_key_pair="${keys_dir}/${service}"
-      log_info "     Linking '${key_pair_file}' keys to '${target_key_pair}.{pem,pub}' ..."
-      _symlink_key_pair_files "${key_pair_file}" "${target_key_pair}"
-    else
-      log_info "     Creating new keys ..."
-      # Fix issue #226
-      local tmp_keys_dir=
-      tmp_keys_dir="$(exec_as_salt mktemp -d)"
-      salt-key --gen-keys "${service}" --gen-keys-dir "${tmp_keys_dir}" --user "${SALT_USER}" >/dev/null 2>&1
-      mv "${tmp_keys_dir}"/"${service}".{pem,pub} "${keys_dir}/"
-      rm -rf "${tmp_keys_dir}"
-    fi
+  if [[ -n "${key_pair_file}" ]]; then
+    _provision_key_pair "${key_pair_file}" "${target_key_pair}" "${service}" "${key_file_env_var}"
+  elif [[ ! -f "${target_key_pair}.pem" ]]; then
+    log_info "     Creating new keys ..."
+    # Fix issue #226
+    local tmp_keys_dir=
+    tmp_keys_dir="$(exec_as_salt mktemp -d)"
+    salt-key --gen-keys "${service}" --gen-keys-dir "${tmp_keys_dir}" --user "${SALT_USER}" >/dev/null 2>&1
+    mv "${tmp_keys_dir}"/"${service}".{pem,pub} "${keys_dir}/"
+    rm -rf "${tmp_keys_dir}"
   else
     log_info "     Using existing keys ..."
-    if [[ -n "${key_pair_file}" ]]; then
-      # If a key is provided via key_pair_file, check whether it is the same as the one in the keys directory
-      if ! cmp -s "${key_pair_file}.pem" "${keys_dir}/${service}.pem" ||
-        ! cmp -s "${key_pair_file}.pub" "${keys_dir}/${service}.pub"; then
-        log_error "     ${key_file_env_var} is set to '${key_pair_file}' but keys don't match the ${service} keys inside '${keys_dir}'."
-        return 1
-      fi
-    fi
   fi
 }
 
