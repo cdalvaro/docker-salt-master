@@ -30,7 +30,7 @@ Para otros métodos de instalación de `salt-master`, por favor consulta la [gu�
 Todas las imágenes están disponibles en el [Registro de Contenedores de GitHub](https://github.com/cdalvaro/docker-salt-master/pkgs/container/docker-salt-master) y es el método recomendado para la instalación.
 
 ```sh
-docker pull ghcr.io/cdalvaro/docker-salt-master:3008.7_5
+docker pull ghcr.io/cdalvaro/docker-salt-master:3008.7_6
 ```
 
 También puedes obtener la imagen `latest`, que se construye a partir del repositorio `HEAD`.
@@ -52,7 +52,7 @@ Estas imágenes están también disponibles en:
 La versión LTS (Long Term Support) actual de Salt también está disponible mediante la etiqueta de versión explícita.
 
 ```sh
-docker pull ghcr.io/cdalvaro/docker-salt-master:3008.7_5
+docker pull ghcr.io/cdalvaro/docker-salt-master:3008.7_6
 ```
 
 También existen etiquetas específicas para las versiones LTS y STS:
@@ -66,13 +66,13 @@ También existen etiquetas específicas para las versiones LTS y STS:
 #### Tags Disponibles
 
 - `latest`
-- `3008.7_5`, `lts`
+- `3008.7_6`, `lts`
 - `3007.18_3`, `sts`
 
 Todas las versiones tienen su compañera con SaltGUI:
 
 - `latest-gui`
-- `3008.7_5-gui`, `lts-gui`
+- `3008.7_6-gui`, `lts-gui`
 - `3007.18_3-gui`, `sts-gui`
 
 ### Construir Desde la Fuente
@@ -356,9 +356,16 @@ Un certificado SSL autofirmado se generará automáticamente y la siguiente conf
 ```yml
 rest_cherrypy:
   port: 8000
-  ssl_crt: /etc/pki/tls/certs/docker-salt-master.crt
-  ssl_key: /etc/pki/tls/certs/docker-salt-master.key
+  ssl_crt: /etc/pki/tls/certs/localhost.crt
+  ssl_key: /etc/pki/tls/certs/localhost.key
 ```
+
+El certificado se emite para el nombre (o la dirección IP) indicado en `SALT_API_CERT_CN`, por defecto `localhost`, que
+es también el nombre de los ficheros. Se genera uno nuevo cada vez que se crea el contenedor. Para conservarlo, monta un
+directorio en `/etc/pki/tls/certs`.
+
+Para usar tu propio certificado, coloca `<SALT_API_CERT_CN>.crt` y `<SALT_API_CERT_CN>.key` en ese directorio. Los
+ficheros existentes nunca se modifican, así que asegúrate de que el usuario `salt` (`PUID`) puede leerlos.
 
 El contenedor expone el puerto `8000` por defecto, aunque puedes asociar este puerto a cualquier otro puerto que desees en tu comando `docker run`:
 

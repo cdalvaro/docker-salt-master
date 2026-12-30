@@ -681,16 +681,27 @@ function configure_salt_api() {
 
   log_info "Configuring salt-api service ..."
 
-  CERTS_PATH=/etc/pki
-  rm -rf "${CERTS_PATH}"/tls/certs/*
-  mkdir -p "${CERTS_PATH}/tls/certs"
-  openssl req -x509 -nodes -newkey rsa:2048 \
-    -keyout "${CERTS_PATH}/tls/certs/${SALT_API_CERT_CN}.key" \
-    -out "${CERTS_PATH}/tls/certs/${SALT_API_CERT_CN}.crt" \
-    -days 3650 \
-    -subj "/CN=${SALT_API_CERT_CN}" >/dev/null 2>&1
-  chown "${SALT_USER}": "${CERTS_PATH}/tls/certs/${SALT_API_CERT_CN}".{crt,key}
-  chmod 600 "${CERTS_PATH}/tls/certs/${SALT_API_CERT_CN}.key"
+  # Existing files may have been mounted by the user: never modify them
+  local cert="/etc/pki/tls/certs/${SALT_API_CERT_CN}"
+  if [[ -f "${cert}.crt" && -f "${cert}.key" ]]; then
+    log_info "  Using existing certificate: '${cert}.crt'"
+  elif [[ -e "${cert}.crt" || -e "${cert}.key" ]]; then
+    log_error "Both '${cert}.crt' and '${cert}.key' are required, but only one of them exists."
+    return 1
+  else
+    log_info "  Generating self-signed certificate: '${cert}.crt'"
+    local san="DNS:${SALT_API_CERT_CN}"
+    [[ "${SALT_API_CERT_CN}" =~ ^[0-9.]+$|: ]] && san="IP:${SALT_API_CERT_CN}"
+    mkdir -p "${cert%/*}"
+    openssl req -x509 -nodes -newkey rsa:2048 \
+      -keyout "${cert}.key" \
+      -out "${cert}.crt" \
+      -days 3650 \
+      -subj "/CN=${SALT_API_CERT_CN}" \
+      -addext "subjectAltName=${san}" >/dev/null 2>&1
+    chown "${SALT_USER}": "${cert}".{crt,key}
+    chmod 600 "${cert}.key"
+  fi
 
   cat >>"${SALT_ROOT_DIR}/master" <<EOF
 
@@ -704,8 +715,8 @@ rest_cherrypy:
   port: 8000
   host: 0.0.0.0
   disable_ssl: ${SALT_API_DISABLE_SSL}
-  ssl_crt: ${CERTS_PATH}/tls/certs/${SALT_API_CERT_CN}.crt
-  ssl_key: ${CERTS_PATH}/tls/certs/${SALT_API_CERT_CN}.key
+  ssl_crt: ${cert}.crt
+  ssl_key: ${cert}.key
 EOF
 
   if [[ -n "${SALTGUI_VERSION}" ]]; then
