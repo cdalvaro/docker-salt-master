@@ -12,18 +12,9 @@ on:
       - synchronize
       - labeled
       - unlabeled
+    # Do not filter by path: Build and Test are required checks, and they would stay pending forever
     branches:
       - main
-    paths-ignore:
-      - "./**/*.md"
-      - "docs/"
-      - "social/"
-      - ".editorconfig"
-      - ".gitignore"
-      - ".shellcheckrc"
-      - "compose.yml"
-      - "LICENSE"
-      - "Makefile"
 
 env:
   BASE_IMAGE: localhost:5000/${{ github.repository }}
