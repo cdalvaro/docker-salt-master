@@ -440,6 +440,14 @@ external_auth:
       - "@jobs"
 ```
 
+This example allows everything. Grant each user only the functions they need, especially if the
+[built-in minion](#salt-minion) is enabled.
+
+> [!NOTE]
+> The `salt` user can read `/etc/shadow`, as `pam` authentication requires it. Any code executed by the master, like
+> runners or custom modules, can read the password hash of the `salt-api` user, so choose a strong password and don't
+> reuse it.
+
 You can specify different authentication methods, as well as specifying groups (by adding a `%` to the name). For example to authenticate the `admins` group via LDAP:
 
 ```yml
@@ -519,6 +527,11 @@ You can enable it by setting the environment variable `SALT_MINION_ENABLED` to `
 
 The `salt-minion` will be automatically accepted by the master. Keys will be automatically configured,
 even if `SALT_MASTER_SIGN_PUBKEY=True`.
+
+> [!IMPORTANT]
+> `salt-master` runs as the `salt` user, but this minion runs as `root` inside the container. Anyone who can send it
+> commands, including `salt-api` users allowed to do so in [`external_auth`](#external-authentication), can run them
+> as `root` there. Enable it only if you need it.
 
 However, minion keys can be provided via Docker secrets.
 To do that, you have to set the env variable `SALT_MINION_KEY_FILE`,
