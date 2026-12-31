@@ -4,6 +4,10 @@ This file only reflects the changes that are made in this image.
 Please refer to the [Salt 3008.7 Release Notes](https://docs.saltproject.io/en/3008/topics/releases/3008.7.html)
 for the list of changes in SaltStack.
 
+**3008.7_12**
+
+- Fix the error shown when the removed `SALT_API_SERVICE_ENABLED` variable is set. The container stopped with a message saying that it was only deprecated.
+
 **3008.7_11**
 
 - Fix `salt-api` being restarted a few seconds after `docker restart`.
