@@ -1,6 +1,6 @@
-FROM ghcr.io/astral-sh/uv:0.12.19 AS uv
+FROM ghcr.io/astral-sh/uv:0.12.19@sha256:04d046b13e60d6bcec73cbc5e1cad25d680dea90c8573340950a0ac2d1aef424 AS uv
 
-FROM public.ecr.aws/docker/library/ubuntu:resolute-20261123
+FROM public.ecr.aws/docker/library/ubuntu:resolute-20261123@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
 
 ARG SALT_VERSION
 ARG BUILD_DATE
@@ -8,7 +8,7 @@ ARG VCS_REF
 
 # https://github.com/saltstack/salt/releases
 ENV SALT_VERSION=${SALT_VERSION}
-ENV IMAGE_REVISION="_16"
+ENV IMAGE_REVISION="_17"
 ENV IMAGE_VERSION="${SALT_VERSION}${IMAGE_REVISION}"
 
 ENV SALT_EXPORTER_VERSION="0.14.1"

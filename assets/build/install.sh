@@ -65,7 +65,7 @@ log_info "Checking salt-ssh host-key prompt compatibility ..."
 # Install python packages
 log_info "Installing python packages ..."
 salt-pip install pygit2==1.20.1
-salt-pip install python-ldap
+salt-pip install python-ldap==3.4.8
 
 # Python packages that salt-ssh packs into the thin, installed for SALT_SSH_PYTHON_VERSIONS
 log_info "Getting the Python packages of the salt-ssh thin ..."

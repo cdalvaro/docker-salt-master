@@ -4,6 +4,10 @@ This file only reflects the changes that are made in this image.
 Please refer to the [Salt 3008.7 Release Notes](https://docs.saltproject.io/en/3008/topics/releases/3008.7.html)
 for the list of changes in SaltStack.
 
+**3008.7_17**
+
+- Pin the base images by digest, the key of the Salt repository by checksum, and `python-ldap` to version `3.4.8`, so they can not change without a new image revision.
+
 **3008.7_16**
 
 - Rotate the `salt-key` log file, like the rest of the Salt logs.
