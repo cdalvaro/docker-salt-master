@@ -143,6 +143,8 @@ function add_salt_repository() {
   local tmp_key
   tmp_key=$(mktemp)
   download "${key_url}" "${tmp_key}"
+  # Key fingerprint: 10857FFDD3F91EAE577A21D664CBBC8173D76B3F
+  check_sha256 "${tmp_key}" "36decef986477acb8ba2a1fc4041bcf9f22229ef6c939d0317c9e36a9d142b34"
   gpg --dearmor < "${tmp_key}" > "${keyring_file}"
   rm -f "${tmp_key}"
   chmod 644 "${keyring_file}"
