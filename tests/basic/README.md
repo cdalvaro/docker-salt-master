@@ -2,6 +2,7 @@
 
 Checks performed by `tests/basic/test.sh`:
 
+- **container started** - Verifies that the container starts with a custom `PUID` and a read-only volume with files that belong to the user `1000`.
 - **salt-master configuration placeholders** - Verifies that `/etc/salt/master` does not contain unrendered `{{...}}` placeholders.
 - **salt-minion configuration placeholders** - Verifies that `/etc/salt/minion` does not contain unrendered `{{...}}` placeholders.
 - **salt-master version** - Verifies that the installed `salt-master` version matches the expected `SALT_VERSION`.
