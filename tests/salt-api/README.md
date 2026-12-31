@@ -17,3 +17,5 @@ Checks:
   - A `runner/test.stream` command executed via `curl` returns a successful response.
 
 - **`salt-pepper` integration** - Installs `salt-pepper`, starts an external `salt-minion`, and verifies that `pepper test.ping` succeeds against the minion.
+
+- **salt-master watchdog** - Verifies that `salt-api` is restarted when `salt-master` is restarted, but not when the container is.
