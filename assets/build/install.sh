@@ -106,12 +106,6 @@ check_sha256 "${SALT_EXPORTER_TARGZ_FILE}" "${SALT_EXPORTER_TARGZ_SHA256}"
 extract "${SALT_EXPORTER_TARGZ_FILE}" -C /usr/local/bin salt-exporter
 rm -f "${SALT_EXPORTER_TARGZ_FILE}"
 
-# Configure logrotate
-log_info "Configuring logrotate ..."
-
-# fix "unknown group 'syslog'" error preventing logrotate from functioning
-sed -i "s|^su root syslog$|su root root|" /etc/logrotate.conf
-
 # Configure supervisor
 log_info "Configuring supervisor ..."
 

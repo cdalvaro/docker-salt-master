@@ -8,7 +8,7 @@ ARG VCS_REF
 
 # https://github.com/saltstack/salt/releases
 ENV SALT_VERSION=${SALT_VERSION}
-ENV IMAGE_REVISION="_9"
+ENV IMAGE_REVISION="_10"
 ENV IMAGE_VERSION="${SALT_VERSION}${IMAGE_REVISION}"
 
 ENV SALT_EXPORTER_VERSION="0.14.1"
@@ -52,8 +52,6 @@ RUN apt-get update \
   sudo ca-certificates apt-transport-https wget locales openssh-client gpg gpg-agent openssl \
   supervisor logrotate git gettext-base tzdata inotify-tools psmisc \
   && DEBIAN_FRONTEND=noninteractive update-locale LANG=C.UTF-8 LC_MESSAGES=POSIX \
-  locale-gen en_US.UTF-8 \
-  dpkg-reconfigure locales \
   && DEBIAN_FRONTEND=noninteractive apt-get clean --yes \
   && rm -rf /var/lib/apt/lists/*
 
