@@ -166,3 +166,32 @@ ok "salt-minion started"
 echo "==> Testing pepper with salt-minion (test.ping) ..."
 pepper "${TEST_MINION_ID}" test.ping || error "pepper test.ping"
 ok "pepper test.ping"
+
+# Test that salt-api is restarted with salt-master, but not when the container is restarted
+function count_watchdog_logs() {
+  # grep exits with 1 when there are no matches
+  docker-exec grep -c "$1" /home/salt/data/logs/supervisor/salt-master-watchdog.log || true
+}
+
+function wait_watchdog_log() {
+  for _ in {1..30}; do
+    [[ "$(count_watchdog_logs "$1")" -gt "$2" ]] && return 0
+    sleep 2
+  done
+  return 1
+}
+
+FIRST_START_LOG="started for the first time"
+RESTART_LOG="restarting salt-api"
+FIRST_STARTS="$(count_watchdog_logs "${FIRST_START_LOG}")"
+RESTARTS="$(count_watchdog_logs "${RESTART_LOG}")"
+
+echo "==> Restarting the container ..."
+docker restart "${CONTAINER_NAME}"
+wait_watchdog_log "${FIRST_START_LOG}" "${FIRST_STARTS}" || error "first start detected after restarting the container"
+check_equal "$(count_watchdog_logs "${RESTART_LOG}")" "${RESTARTS}" "salt-api not restarted with the container"
+
+echo "==> Restarting salt-master ..."
+docker-exec supervisorctl restart salt-master
+wait_watchdog_log "${RESTART_LOG}" "${RESTARTS}" || error "salt-api restarted with salt-master"
+ok "salt-api restarted with salt-master"

@@ -749,7 +749,7 @@ stderr_logfile=%(ENV_SALT_LOGS_DIR)s/supervisor/%(program_name)s.log
 
 [eventlistener:salt-master-watchdog]
 command=/usr/local/sbin/salt-master-watchdog.py
-events=PROCESS_STATE
+events=PROCESS_STATE_RUNNING
 priority=5
 user=root
 autostart=true
@@ -1269,7 +1269,8 @@ function initialize_system() {
   configure_config_reloader
   install_python_additional_packages
   install_salt_ssh_python_versions
-  rm -rf /var/run/supervisor.sock
+  # Files from a previous run, as they survive a container restart
+  rm -rf /var/run/supervisor.sock /tmp/salt-master-watchdog.first_run
 
   log_info "System initialized successfully!"
 }

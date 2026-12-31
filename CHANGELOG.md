@@ -4,6 +4,11 @@ This file only reflects the changes that are made in this image.
 Please refer to the [Salt 3008.7 Release Notes](https://docs.saltproject.io/en/3008/topics/releases/3008.7.html)
 for the list of changes in SaltStack.
 
+**3008.7_11**
+
+- Fix `salt-api` being restarted a few seconds after `docker restart`.
+- Fix `event buffer overflowed` errors in the log when starting with several services enabled.
+
 **3008.7_10**
 
 - Remove build commands that had no effect. The `en_US.UTF-8` locale was never generated, and the image keeps using `C.UTF-8`.
