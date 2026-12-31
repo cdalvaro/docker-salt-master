@@ -4,6 +4,11 @@ This file only reflects the changes that are made in this image.
 Please refer to the [Salt 3008.7 Release Notes](https://docs.saltproject.io/en/3008/topics/releases/3008.7.html)
 for the list of changes in SaltStack.
 
+**3008.7_16**
+
+- Rotate the `salt-key` log file, like the rest of the Salt logs.
+- Fix a `rmdir` error in the log when the container is restarted with a custom `SALT_CONFS_DIR`.
+
 **3008.7_15**
 
 - Fix the health check reporting a healthy container when `salt-master` is running but does not respond.
