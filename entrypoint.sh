@@ -3,8 +3,8 @@
 set -e
 set -o pipefail
 
-# shellcheck source=assets/runtime/functions.sh
 FUNCTIONS_FILE="${SALT_RUNTIME_DIR}/functions.sh"
+# shellcheck source=assets/runtime/functions.sh
 source "${FUNCTIONS_FILE}"
 
 [[ "${DEBUG,,}" == true ]] && set -o xtrace
@@ -12,7 +12,8 @@ source "${FUNCTIONS_FILE}"
 case "${1}" in
   app:start|app:gen-signed-keys)
 
-    initialize_system
+    # Keys can also be generated from a running container, which is already initialized
+    [[ "${1}" == app:gen-signed-keys && -S /var/run/supervisor.sock ]] || initialize_system
 
     case "${1}" in
       app:start)
@@ -23,7 +24,15 @@ case "${1}" in
         ;;
       app:gen-signed-keys)
         shift 1
-        new_keys_dir="$(gen_signed_keys "${1}")"
+        if [[ -n "${1}" && ! "${1}" =~ ^[A-Za-z0-9_-][A-Za-z0-9._-]*$ ]]; then
+          log_error "Invalid key name: '${1}'. It must be a name, not a path."
+          exit 1
+        fi
+        if [[ -n "${1}" && -e "${SALT_KEYS_DIR}/generated/${1}" ]]; then
+          log_error "'${SALT_KEYS_DIR}/generated/${1}' already exists"
+          exit 1
+        fi
+        new_keys_dir="$(gen_signed_keys "${1:+${SALT_KEYS_DIR}/generated/${1}}")"
         log_info "Generated keys are available inside the keys directory at: ${new_keys_dir##"${SALT_KEYS_DIR}"/}"
         ;;
       *)

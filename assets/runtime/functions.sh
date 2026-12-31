@@ -195,16 +195,20 @@ function gen_signed_keys() {
   # salt-key can not generate the signature with this option enabled: it would look for it first
   sed -i 's/^master_use_pubkey_signature:.*/master_use_pubkey_signature: False/' "${generated_keys_dir}/master"
 
-  # Create keys
-  salt-key --gen-signature --auto-create --user "${SALT_USER}" \
+  # Create keys. Results are checked because errexit is ignored inside a command substitution
+  local salt_key_output=
+  if ! salt_key_output=$(salt-key --gen-signature --auto-create --user "${SALT_USER}" \
     --config-dir "${generated_keys_dir}" \
     --pub "${SALT_KEYS_DIR}/master.pub" \
-    --signature-path "${generated_keys_dir}" >/dev/null 2>&1
+    --signature-path "${generated_keys_dir}" 2>&1); then
+    log_error "Unable to create signed keys: ${salt_key_output}"
+    return 1
+  fi
 
   # Move keys
-  exec_as_salt mkdir -p "${output_dir}"
-  mv "${generated_keys_dir}/${SALT_MASTER_SIGN_KEY_NAME}".{pem,pub} "${output_dir}/"
-  mv "${generated_keys_dir}/${SALT_MASTER_PUBKEY_SIGNATURE}" "${output_dir}/"
+  exec_as_salt mkdir -p "${output_dir}" || return 1
+  mv "${generated_keys_dir}/${SALT_MASTER_SIGN_KEY_NAME}".{pem,pub} "${output_dir}/" || return 1
+  mv "${generated_keys_dir}/${SALT_MASTER_PUBKEY_SIGNATURE}" "${output_dir}/" || return 1
 
   # Fix permissions on generated keys
   chmod 400 "${output_dir}/${SALT_MASTER_SIGN_KEY_NAME}.pem"

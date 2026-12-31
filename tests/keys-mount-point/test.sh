@@ -122,6 +122,16 @@ assert_regular_file "${KEYS_DIR}/master.pem" "master.pem is a regular file"
 assert_regular_file "${KEYS_DIR}/master_sign.pem" "master_sign.pem is a regular file"
 assert_log_not_contains "is not a valid key path" "no SaltCacheError in log"
 
+# Test app:gen-signed-keys in a running container
+echo "==> Creating signed keys with app:gen-signed-keys in the running container ..."
+docker-exec /sbin/entrypoint.sh app:gen-signed-keys my_new_keys || error "app:gen-signed-keys my_new_keys"
+assert_regular_file "${KEYS_DIR}/generated/my_new_keys/master_sign.pem" "keys generated inside generated/my_new_keys"
+docker-exec /sbin/entrypoint.sh app:gen-signed-keys my_new_keys && error "existing keys are not overwritten"
+ok "existing keys are not overwritten"
+docker-exec /sbin/entrypoint.sh app:gen-signed-keys .. && error "invalid key name is rejected"
+ok "invalid key name is rejected"
+assert_master_running "supervisorctl works after app:gen-signed-keys"
+
 # Test app:gen-signed-keys with custom names. There are no signing keys with those names yet, so they are also
 # generated during the container startup.
 echo "==> Creating signed keys with app:gen-signed-keys and custom names ..."
@@ -140,7 +150,7 @@ ok "app:gen-signed-keys"
 assert_regular_file "${KEYS_DIR}/custom_sign.pem" "custom_sign.pem generated during startup"
 
 # Check generated keys directory
-EXPECTED_DIRECTORY=$(find "${KEYS_DIR}"/generated -type d | tail -n1)
+EXPECTED_DIRECTORY=$(find "${KEYS_DIR}"/generated -type d -name 'master_sign.*')
 SIGNED_KEYS_DIRECTORY="${KEYS_DIR}/$(echo "${GEN_SIGNED_KEYS_OUTPUT}" | tail -n1 | sed -E 's/.* //')"
 check_equal "${SIGNED_KEYS_DIRECTORY}" "${EXPECTED_DIRECTORY}" "generated signed keys directory"
 
