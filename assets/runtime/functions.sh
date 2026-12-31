@@ -977,7 +977,8 @@ function initialize_datadir() {
 
   # Salt configuration directory
   if [[ "${SALT_CONFS_DIR}" != "${SALT_DATA_DIR}/config" ]]; then
-    rmdir "${SALT_DATA_DIR}/config" && ln -sfnv "${SALT_CONFS_DIR}" "${SALT_DATA_DIR}/config"
+    # It is already a symlink after a container restart
+    [[ -L "${SALT_DATA_DIR}/config" ]] || rmdir "${SALT_DATA_DIR}/config" && ln -sfnv "${SALT_CONFS_DIR}" "${SALT_DATA_DIR}/config"
   fi
 
   if [[ -w "${SALT_CONFS_DIR}" ]]; then
@@ -1060,6 +1061,7 @@ EOF
   # configure salt logs rotation
   cat >"${LOGROTATE_CONFIG_FILE}" <<EOF
 ${SALT_LOGS_DIR}/salt/api
+${SALT_LOGS_DIR}/salt/key
 ${SALT_LOGS_DIR}/salt/master
 ${SALT_LOGS_DIR}/salt/minion
 ${SALT_LOGS_DIR}/salt/ssh {
