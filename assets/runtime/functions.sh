@@ -89,6 +89,9 @@ function map_uidgid() {
       log_error "Failed to update GID for '${SALT_USER}' to ${PGID}"
       return 1
     fi
+    # usermod changes the owner of the files inside the home directory too, including those in mounted volumes,
+    # and fails if any of them is read-only. It skips them when the home directory belongs to another user.
+    chown root "${SALT_HOME}"
     if ! usermod -o -u "${PUID}" -g "${PGID}" "${SALT_USER}"; then
       log_error "Failed to update UID for '${SALT_USER}' to ${PUID}"
       return 1

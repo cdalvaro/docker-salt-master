@@ -19,9 +19,17 @@ trap cleanup EXIT
 mkdir -p "${LOGS_DIR}/salt"
 install -m 755 /dev/null "${LOGS_DIR}/salt/master.1"
 
+# Read-only volume with a file that belongs to the default uid of the salt user
+ROOTS_DIR="${SCRIPT_PATH}/roots"
+mkdir -p "${ROOTS_DIR}"
+touch "${ROOTS_DIR}/foo.txt"
+sudo chown 1000:1000 "${ROOTS_DIR}/foo.txt"
+
 # Run test instance
 echo "==> Starting docker-salt-master (${PLATFORM}) ..."
-start_container_and_wait || error "container started"
+start_container_and_wait \
+  --volume "${ROOTS_DIR}":/home/salt/data/srv:ro ||
+  error "container started"
 ok "container started"
 
 echo "==> Checking salt-master configuration placeholders ..."

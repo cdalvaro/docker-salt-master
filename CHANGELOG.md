@@ -4,6 +4,10 @@ This file only reflects the changes that are made in this image.
 Please refer to the [Salt 3008.7 Release Notes](https://docs.saltproject.io/en/3008/topics/releases/3008.7.html)
 for the list of changes in SaltStack.
 
+**3008.7_8**
+
+- Fix the container not starting with a custom `PUID` when a read-only volume contains files that belong to the user `1000`.
+
 **3008.7_7**
 
 - Fix the log files being readable by any user of the host, and executable, after a restart. They now keep the mode used by Salt (`0640`). If you read them from the host, do it with the user set in `PUID`.
