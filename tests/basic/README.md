@@ -5,6 +5,7 @@ Checks performed by `tests/basic/test.sh`:
 - **container started** - Verifies that the container starts with a custom `PUID` and a read-only volume with files that belong to the user `1000`.
 - **salt-master configuration placeholders** - Verifies that `/etc/salt/master` does not contain unrendered `{{...}}` placeholders.
 - **salt-minion configuration placeholders** - Verifies that `/etc/salt/minion` does not contain unrendered `{{...}}` placeholders.
+- **3rd-party formulas** - Verifies that formula directories are added to `file_roots` in alphabetical order, that special characters in their names are escaped, and that names with control characters are ignored and can not modify the master configuration.
 - **salt-master version** - Verifies that the installed `salt-master` version matches the expected `SALT_VERSION`.
 - **salt-minion version** - Verifies that the installed `salt-minion` version matches the expected `SALT_VERSION`.
 - Version checks preserve RC numbers and packaging revisions such as `3008.3-1`. For an RC, only zero-distance Git metadata (`-0-g<hash>` or `+0.g<hash>`) is ignored; a different RC, revision, or later development build is rejected.

@@ -25,10 +25,15 @@ mkdir -p "${ROOTS_DIR}"
 touch "${ROOTS_DIR}/foo.txt"
 sudo chown 1000:1000 "${ROOTS_DIR}/foo.txt"
 
+# Formulas with names that must be escaped or ignored in the master configuration
+FORMULAS_DIR="${SCRIPT_PATH}/3pfs"
+mkdir -p "${FORMULAS_DIR}/b-formula" "${FORMULAS_DIR}/a: 'formula' #1" "${FORMULAS_DIR}/c"$'\n'"auto_accept: True"
+
 # Run test instance
 echo "==> Starting docker-salt-master (${PLATFORM}) ..."
 start_container_and_wait \
-  --volume "${ROOTS_DIR}":/home/salt/data/srv:ro ||
+  --volume "${ROOTS_DIR}":/home/salt/data/srv:ro \
+  --volume "${FORMULAS_DIR}":/home/salt/data/3pfs:ro ||
   error "container started"
 ok "container started"
 
@@ -46,6 +51,18 @@ docker-exec grep -n '{{' /etc/salt/minion || status=$?
 [[ ${status} -eq 0 ]] && error "unrendered placeholders in /etc/salt/minion"
 [[ ${status} -eq 1 ]] || error "unable to check /etc/salt/minion (exit code ${status})"
 ok "no unrendered placeholders in /etc/salt/minion"
+
+echo "==> Checking 3rd-party formulas ..."
+MASTER_FORMULAS="$(docker-exec /opt/saltstack/salt/bin/python3 -c '
+import salt.config
+opts = salt.config.master_config("/etc/salt/master")
+print("auto_accept:", opts["auto_accept"])
+print(*opts["file_roots"]["base"][1:], sep="\n")
+')"
+EXPECTED_FORMULAS="auto_accept: False
+/home/salt/data/3pfs/a: 'formula' #1
+/home/salt/data/3pfs/b-formula"
+check_equal "${MASTER_FORMULAS}" "${EXPECTED_FORMULAS}" "3rd-party formulas in the master configuration"
 
 # Check salt versions
 EXPECTED_VERSION="${SALT_VERSION}"

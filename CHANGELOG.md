@@ -4,6 +4,11 @@ This file only reflects the changes that are made in this image.
 Please refer to the [Salt 3008.7 Release Notes](https://docs.saltproject.io/en/3008/topics/releases/3008.7.html)
 for the list of changes in SaltStack.
 
+**3008.7_13**
+
+- Fix formula directories in `3pfs` with special characters in their names breaking or modifying the master configuration. Names are now escaped, and the ones with control characters, like line breaks, are ignored with a warning.
+- Add the formulas in `3pfs` to `file_roots` in alphabetical order. The order depended on the filesystem, and it decides which file is used when several formulas have the same one.
+
 **3008.7_12**
 
 - Fix the error shown when the removed `SALT_API_SERVICE_ENABLED` variable is set. The container stopped with a message saying that it was only deprecated.
