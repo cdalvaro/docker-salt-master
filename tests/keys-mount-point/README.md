@@ -18,6 +18,9 @@ supervisord and that the container log does **not** contain the Salt 3008.0
   - `master_sign.pem` — mode `400`, owned by `salt` user
   - `master_sign.pub` — mode `644`, owned by `salt` user
 - `master.pem` and `master_sign.pem` are **regular files (not symlinks)**.
+- `app:gen-signed-keys my_new_keys` runs successfully in the running container and creates the keys inside
+  `keys/generated/my_new_keys`. It fails if the directory already exists or the name is not valid, and `supervisorctl`
+  keeps working.
 - `app:gen-signed-keys` runs successfully with custom `SALT_MASTER_SIGN_KEY_NAME` and
   `SALT_MASTER_PUBKEY_SIGNATURE`, and outputs the generated keys directory path.
 - The generated signed keys directory exists under `keys/generated/` with the
