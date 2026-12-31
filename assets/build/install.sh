@@ -57,11 +57,6 @@ install_pkgs \
   salt-api="${SALT_VERSION/rc/~rc}" \
   salt-ssh="${SALT_VERSION/rc/~rc}"
 
-# Salt versions before 3008.0 may not recognize OpenSSH's (yes/no/[fingerprint]) host-key prompt.
-# Keep host-key rejection enabled; versions with the upstream fix are left untouched.
-log_info "Checking salt-ssh host-key prompt compatibility ..."
-/opt/saltstack/salt/bin/python3 "${SALT_BUILD_DIR}/salt-ssh-host-key-prompt.py"
-
 # Install python packages
 log_info "Installing python packages ..."
 salt-pip install pygit2==1.20.1

@@ -109,7 +109,7 @@ function check_image_revision_reset() {
   local HEAD_REF="${2:-HEAD}"
 
   local changed_version_files
-  changed_version_files=$(git diff --name-only "${BASE_REF}...${HEAD_REF}" -- VERSION VERSION_STS VERSION_LTS)
+  changed_version_files=$(git diff --name-only --diff-filter=d "${BASE_REF}...${HEAD_REF}" -- VERSION VERSION_STS VERSION_LTS)
 
   if [[ -z "${changed_version_files}" ]]; then
     echo "No VERSION files changed; IMAGE_REVISION check not required."
@@ -144,7 +144,7 @@ function check_image_revision_changed() {
   local HEAD_REF="${2:-HEAD}"
 
   local changed_version_files
-  changed_version_files=$(git diff --name-only "${BASE_REF}...${HEAD_REF}" -- VERSION VERSION_STS VERSION_LTS)
+  changed_version_files=$(git diff --name-only --diff-filter=d "${BASE_REF}...${HEAD_REF}" -- VERSION VERSION_STS VERSION_LTS)
   if [[ -n "${changed_version_files}" ]]; then
     echo "Salt version changed; IMAGE_REVISION reset is checked separately."
     return 0
