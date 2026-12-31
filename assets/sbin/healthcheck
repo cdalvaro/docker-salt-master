@@ -6,4 +6,9 @@ source "${FUNCTIONS_FILE}"
 
 pgrep -f "salt-master MainProcess" >/dev/null 2>&1 || exit 1
 
-exec_as_salt timeout "${SALT_HEALTHCHECK_TIMEOUT_JOBS_ACTIVE:-20s}" salt-run jobs.active >/dev/null 2>&1 || exit 1
+# Send a request to the master for a minion that does not exist. It has to answer, but nothing is sent to the minions.
+# Salt commands are not used because they exit with 0 when the master does not respond.
+exec_as_salt timeout "${SALT_HEALTHCHECK_TIMEOUT_JOBS_ACTIVE:-20s}" /opt/saltstack/salt/bin/python3 -c '
+import salt.client
+salt.client.LocalClient().run_job("healthcheck", "test.ping", tgt_type="list")
+' >/dev/null 2>&1 || exit 1
