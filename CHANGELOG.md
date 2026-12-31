@@ -4,6 +4,11 @@ This file only reflects the changes that are made in this image.
 Please refer to the [Salt 3008.7 Release Notes](https://docs.saltproject.io/en/3008/topics/releases/3008.7.html)
 for the list of changes in SaltStack.
 
+**3008.7_15**
+
+- Fix the health check reporting a healthy container when `salt-master` is running but does not respond.
+- Fix the health check sending a job to all the minions each time it is executed.
+
 **3008.7_14**
 
 - Fix the private key of the built-in minion being readable by any user after a restart when `SALT_MINION_ID` starts with `minions`.

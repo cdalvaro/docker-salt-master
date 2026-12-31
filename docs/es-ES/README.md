@@ -30,7 +30,7 @@ Para otros métodos de instalación de `salt-master`, por favor consulta la [gu�
 Todas las imágenes están disponibles en el [Registro de Contenedores de GitHub](https://github.com/cdalvaro/docker-salt-master/pkgs/container/docker-salt-master) y es el método recomendado para la instalación.
 
 ```sh
-docker pull ghcr.io/cdalvaro/docker-salt-master:3008.7_14
+docker pull ghcr.io/cdalvaro/docker-salt-master:3008.7_15
 ```
 
 También puedes obtener la imagen `latest`, que se construye a partir del repositorio `HEAD`.
@@ -52,7 +52,7 @@ Estas imágenes están también disponibles en:
 La versión LTS (Long Term Support) actual de Salt también está disponible mediante la etiqueta de versión explícita.
 
 ```sh
-docker pull ghcr.io/cdalvaro/docker-salt-master:3008.7_14
+docker pull ghcr.io/cdalvaro/docker-salt-master:3008.7_15
 ```
 
 También existen etiquetas específicas para las versiones LTS y STS:
@@ -66,13 +66,13 @@ También existen etiquetas específicas para las versiones LTS y STS:
 #### Tags Disponibles
 
 - `latest`
-- `3008.7_14`, `lts`
+- `3008.7_15`, `lts`
 - `3007.18_3`, `sts`
 
 Todas las versiones tienen su compañera con SaltGUI:
 
 - `latest-gui`
-- `3008.7_14-gui`, `lts-gui`
+- `3008.7_15-gui`, `lts-gui`
 - `3007.18_3-gui`, `sts-gui`
 
 ### Construir Desde la Fuente
@@ -1271,7 +1271,8 @@ La salida será algo parecida a esto:
 }
 ```
 
-Si el valor por defecto para el comando `salt-run jobs.active` (`20s`) no es suficiente para tu configuración,
+El script envía una petición a `salt-master` y espera su respuesta. A los minions no les envía nada. Si el tiempo de
+espera por defecto (`20s`) no es suficiente para tu configuración,
 puedes establecer la variable de entorno `SALT_HEALTHCHECK_TIMEOUT_JOBS_ACTIVE` al valor que mejor se ajuste a tu caso.
 
 #### Autocura (Autoheal)

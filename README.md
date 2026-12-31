@@ -33,7 +33,7 @@ Automated builds of the image are available on
 the recommended method of installation.
 
 ```sh
-docker pull ghcr.io/cdalvaro/docker-salt-master:3008.7_14
+docker pull ghcr.io/cdalvaro/docker-salt-master:3008.7_15
 ```
 
 You can also pull the `latest` tag, which is built from the repository `HEAD`
@@ -55,7 +55,7 @@ These images are also available from:
 The current LTS (Long Term Support) Salt version is also available through the explicit version tag.
 
 ```sh
-docker pull ghcr.io/cdalvaro/docker-salt-master:3008.7_14
+docker pull ghcr.io/cdalvaro/docker-salt-master:3008.7_15
 ```
 
 There are also specific tags for LTS and STS versions:
@@ -69,13 +69,13 @@ There are also specific tags for LTS and STS versions:
 #### Available Tags
 
 - `latest`
-- `3008.7_14`, `lts`
+- `3008.7_15`, `lts`
 - `3007.18_3`, `sts`
 
 All versions have their SaltGUI counterparts:
 
 - `latest-gui`
-- `3008.7_14-gui`, `lts-gui`
+- `3008.7_15-gui`, `lts-gui`
 - `3007.18_3-gui`, `sts-gui`
 
 ### Build From Source
@@ -1319,9 +1319,9 @@ Then, the output will be something similar to this:
 }
 ```
 
-If the default timeout for the `salt-run jobs.active` command (`20s`) is not sufficient for your configuration,
-you can change it by setting the environment variable `SALT_HEALTHCHECK_TIMEOUT_JOBS_ACTIVE` to a value that
-best fits your needs.
+The script sends a request to `salt-master` and waits for its response. Nothing is sent to the minions. If the default
+timeout (`20s`) is not sufficient for your configuration, you can change it by setting the environment variable
+`SALT_HEALTHCHECK_TIMEOUT_JOBS_ACTIVE` to a value that best fits your needs.
 
 #### Autoheal
 
