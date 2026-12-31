@@ -4,6 +4,10 @@ This file only reflects the changes that are made in this image.
 Please refer to the [Salt 3008.7 Release Notes](https://docs.saltproject.io/en/3008/topics/releases/3008.7.html)
 for the list of changes in SaltStack.
 
+**3008.7_10**
+
+- Remove build commands that had no effect. The `en_US.UTF-8` locale was never generated, and the image keeps using `C.UTF-8`.
+
 **3008.7_9**
 
 - Fix `app:gen-signed-keys <key_name>` creating the keys outside the keys directory, where they were lost. They are now created inside `keys/generated/<key_name>`, and existing keys are never overwritten.
