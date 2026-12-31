@@ -15,7 +15,8 @@ COMMON_FILE="${SCRIPT_PATH}/../lib/common.sh"
 source "${COMMON_FILE}"
 trap cleanup EXIT
 
-export SALT_MINION_ID=test.builtin.minion
+# It starts with "minions", like the directories with the keys accepted by the master
+export SALT_MINION_ID=minions.test.builtin
 KEYS_DIR="${SCRIPT_PATH}/keys"
 SECRETS_DIR="${SCRIPT_PATH}/secrets"
 
@@ -97,6 +98,7 @@ echo "==> Test salt-minion is responding when reusing previous keys ..."
 wait_for_minion "${SALT_MINION_ID}" || error "salt-minion ready with previous keys"
 salt "${SALT_MINION_ID}" test.ping || error "salt-minion test.ping with previous keys"
 ok "salt-minion test.ping with previous keys"
+check_equal "$(docker-exec stat -c %a "/home/salt/data/keys/${SALT_MINION_ID}/minion.pem")" 400 "salt-minion private key mode"
 
 # Test the configuration is loaded properly
 echo "==> Test salt-minion pyenv configuration ..."
