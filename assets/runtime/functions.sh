@@ -936,8 +936,13 @@ function configure_salt_formulas() {
   tmp_file="$(mktemp /tmp/file_roots-base.XXXXXX)"
   {
     while IFS= read -r -d '' directory; do
-      echo "    - ${directory}"
-    done < <(find "${SALT_FORMULAS_DIR}/" -mindepth 1 -maxdepth 1 -type d -print0)
+      if [[ "${directory}" == *[[:cntrl:]]* ]]; then
+        log_warn "Ignoring formula directory with control characters in its name: ${directory@Q}"
+        continue
+      fi
+      # YAML single-quoted string: the only character to escape is the quote itself
+      echo "    - '${directory//\'/\'\'}'"
+    done < <(find "${SALT_FORMULAS_DIR}/" -mindepth 1 -maxdepth 1 -type d -print0 | sort -z)
   } >"${tmp_file}"
 
   sed -i "/${begin_delim}/,/${end_delim}/!b;//!d;/${begin_delim}/r ${tmp_file}" "${SALT_ROOT_DIR}/master"
