@@ -5,7 +5,6 @@
 </p>
 
 <p align="center">
-  <a href="https://docs.saltproject.io/en/latest/topics/releases/3007.18.html"><img alt="Salt Project" src="https://img.shields.io/badge/salt-3007.18%20sts-57BCAD.svg?logo=SaltProject"/></a>
   <a href="https://docs.saltproject.io/en/3008/topics/releases/3008.7.html"><img alt="Salt Project" src="https://img.shields.io/badge/salt-3008.7%20lts-57BCAD.svg?logo=SaltProject"/></a>
   <a href="https://gallery.ecr.aws/ubuntu/ubuntu"><img alt="Ubuntu Image" src="https://img.shields.io/badge/ubuntu-resolute--20261123-E95420.svg?logo=Ubuntu"/></a>
   <a href="https://hub.docker.com/repository/docker/cdalvaro/docker-salt-master/tags"><img alt="Docker Image Size" src="https://img.shields.io/docker/image-size/cdalvaro/docker-salt-master/latest?logo=docker&color=2496ED"/></a>
@@ -33,7 +32,7 @@ Automated builds of the image are available on
 the recommended method of installation.
 
 ```sh
-docker pull ghcr.io/cdalvaro/docker-salt-master:3008.7_17
+docker pull ghcr.io/cdalvaro/docker-salt-master:3008.7_18
 ```
 
 You can also pull the `latest` tag, which is built from the repository `HEAD`
@@ -55,28 +54,25 @@ These images are also available from:
 The current LTS (Long Term Support) Salt version is also available through the explicit version tag.
 
 ```sh
-docker pull ghcr.io/cdalvaro/docker-salt-master:3008.7_17
+docker pull ghcr.io/cdalvaro/docker-salt-master:3008.7_18
 ```
 
-There are also specific tags for LTS and STS versions:
-
-- `ghcr.io/cdalvaro/docker-salt-master:lts`
-- `ghcr.io/cdalvaro/docker-salt-master:sts`
+There is also a specific tag that tracks the latest LTS version: `ghcr.io/cdalvaro/docker-salt-master:lts`
 
 > [!NOTE]
-> The `sts` image tracks the latest Short Term Support release of Salt.
+> The `sts` and `3007.x` tags are still available, but they are no longer updated. Salt 3007 reached its
+> [end of support](https://docs.saltproject.io/salt/install-guide/en/latest/topics/salt-version-support-lifecycle.html)
+> in June 2026.
 
 #### Available Tags
 
 - `latest`
-- `3008.7_17`, `lts`
-- `3007.18_3`, `sts`
+- `3008.7_18`, `lts`
 
 All versions have their SaltGUI counterparts:
 
 - `latest-gui`
-- `3008.7_17-gui`, `lts-gui`
-- `3007.18_3-gui`, `sts-gui`
+- `3008.7_18-gui`, `lts-gui`
 
 ### Build From Source
 

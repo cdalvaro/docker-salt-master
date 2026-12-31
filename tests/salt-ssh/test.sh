@@ -9,9 +9,6 @@ SCRIPT_PATH="$(
   pwd -P
 )"
 
-echo "==> Checking the version-scoped host-key prompt backport ..."
-python3 "${SCRIPT_PATH}/test_host_key_prompt_patch.py" || exit 1
-
 COMMON_FILE="${SCRIPT_PATH}/../lib/common.sh"
 # shellcheck source=tests/lib/common.sh
 source "${COMMON_FILE}"
