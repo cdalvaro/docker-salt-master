@@ -416,6 +416,14 @@ external_auth:
       - "@jobs"
 ```
 
+Este ejemplo lo permite todo. Da a cada usuario sólo las funciones que necesite, sobre todo si el
+[minion integrado](#salt-minion) está habilitado.
+
+> [!NOTE]
+> El usuario `salt` puede leer `/etc/shadow`, porque la autenticación con `pam` lo necesita. Cualquier código que
+> ejecute el master, como los _runners_ o los módulos propios, puede leer el hash de la contraseña del usuario de
+> `salt-api`, así que elige una contraseña robusta y no la reutilices.
+
 También puedes añadir diferentes tipos de autenticación, como `ldap` o `mysql`. O añadir grupos específicos de usuarios a diferentes roles, indicando el nombre del grupo seguido de `%`. Por ejemplo, para autenticar a los usuarios `admins`:
 
 ```yml
@@ -490,6 +498,11 @@ Puedes habilitarlo estableciendo la variable de entorno `SALT_MINION_ENABLED` a 
 
 El `salt-minion` será aceptado automáticamente por el master.
 Y las claves se configurarán automáticamente, incluso si `SALT_MASTER_SIGN_PUBKEY=True`.
+
+> [!IMPORTANT]
+> `salt-master` se ejecuta con el usuario `salt`, pero este minion se ejecuta como `root` dentro del contenedor.
+> Cualquiera que pueda enviarle órdenes, incluidos los usuarios de `salt-api` que lo tengan permitido en
+> [`external_auth`](#autenticación-externa), puede ejecutarlas ahí como `root`. Habilítalo sólo si lo necesitas.
 
 Sin embargo, las claves del minion pueden proporcionarse a través de _secrets_ de Docker.
 Para hacerlo, debes establecer la variable de entorno `SALT_MINION_KEY_FILE`,
