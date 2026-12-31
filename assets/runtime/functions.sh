@@ -137,7 +137,7 @@ function configure_timezone() {
   log_info "Configuring container timezone ..."
 
   # Perform sanity check of provided timezone value
-  if [[ -e "/usr/share/zoneinfo/${TIMEZONE}" ]]; then
+  if [[ -f "/usr/share/zoneinfo/${TIMEZONE}" ]]; then
     log_info "Setting TimeZone -> ${TIMEZONE} ..."
 
     # Set localtime
@@ -569,7 +569,7 @@ function setup_salt_keys() {
   done
 
   log_info "Setting up minions's keys permissions ..."
-  find "${SALT_KEYS_DIR}/minions"* -maxdepth 1 -type f -exec chmod 644 {} \;
+  find "${SALT_KEYS_DIR}/minions"* -maxdepth 1 -type f ! -name minion.pem -exec chmod 644 {} \;
 }
 
 #---  FUNCTION  -------------------------------------------------------------------------------------------------------
@@ -797,6 +797,14 @@ function configure_salt_minion() {
     return 1
   fi
 
+  # The minion keys are stored in a directory with this name, next to the ones used by the master
+  case "${SALT_MINION_ID}" in
+    . | gpgkeys | minions | minions_autosign | minions_denied | minions_pre | minions_rejected)
+      log_error "Invalid SALT_MINION_ID '${SALT_MINION_ID}': this name is reserved for the keys of the master."
+      return 1
+      ;;
+  esac
+
   log_info "Configuring salt-minion service ..."
 
   # Get master's fingerprint
@@ -887,6 +895,8 @@ function configure_salt_minion() {
 
   # Setup keys
   setup_keys_for_service minion SALT_MINION_KEY_FILE "${SALT_MINION_KEYS_DIR}"
+  # Previous images made it readable by any user when the id starts with "minions"
+  chmod 400 "${SALT_MINION_KEYS_DIR}/minion.pem"
 
   if [[ "${SALT_MASTER_SIGN_PUBKEY,,}" == true ]]; then
     # Copy master_sign.pub into the pki minion directory

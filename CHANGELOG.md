@@ -4,6 +4,12 @@ This file only reflects the changes that are made in this image.
 Please refer to the [Salt 3008.7 Release Notes](https://docs.saltproject.io/en/3008/topics/releases/3008.7.html)
 for the list of changes in SaltStack.
 
+**3008.7_14**
+
+- Fix the private key of the built-in minion being readable by any user after a restart when `SALT_MINION_ID` starts with `minions`.
+- Reject the values of `SALT_MINION_ID` that are also the name of a directory used by the master, like `minions` or `gpgkeys`.
+- Reject the values of `TIMEZONE` that are not a time zone but a directory, like `Europe`. They were ignored, and `UTC` was used.
+
 **3008.7_13**
 
 - Fix formula directories in `3pfs` with special characters in their names breaking or modifying the master configuration. Names are now escaped, and the ones with control characters, like line breaks, are ignored with a warning.
