@@ -151,8 +151,12 @@ jobs:
             SALT_VERSION=${{ needs.metadata.outputs.salt_version }}
           outputs: |
             type=image,annotation-index.org.opencontainers.image.description=https://github.com/${{ github.repository }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          # Each image has its own scope: a scope only keeps the cache of the last build exported to it.
+          # Only the builds of main export it: it is the cache that pull requests can read.
+          cache-from: type=gha,scope=base
+          cache-to: ${{ github.event_name == 'push' && 'type=gha,mode=max,scope=base' || '' }}
+          # Releases are always built from scratch, so they get the latest packages
+          no-cache: ${{ github.event_name == 'release' }}
           pull: true
           push: true
           tags: ${{ needs.metadata.outputs.tags }}
@@ -169,8 +173,9 @@ jobs:
             BASE_TAG=${{ github.event.release.tag_name || 'latest' }}
           outputs: |
             type=image,annotation-index.org.opencontainers.image.description=https://github.com/${{ github.repository }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=gui
+          cache-to: ${{ github.event_name == 'push' && 'type=gha,mode=max,scope=gui' || '' }}
+          no-cache: ${{ github.event_name == 'release' }}
           pull: true
           push: true
           tags: ${{ needs.metadata.outputs.tags_gui }}
