@@ -113,6 +113,13 @@ jobs:
           docker run --rm --detach --publish 5000:5000 \
             --volume ${REGISTRY_PATH}:/var/lib/registry \
             --name registry registry:2
+          # Wait until the registry answers, for 60 seconds at most
+          if ! curl --silent --fail --output /dev/null --max-time 5 \
+            --retry 30 --retry-delay 2 --retry-max-time 60 --retry-all-errors \
+            http://localhost:5000/v2/; then
+            echo "::error::The Docker registry has not answered in 60 seconds."
+            exit 1
+          fi
 
       # The cache is only an optimization. It can keep the entry of a layer whose content is gone,
       # and then the build fails when it needs that layer. In that case, the image is built again without it.
@@ -233,7 +240,13 @@ jobs:
           docker run --rm --detach --publish 5000:5000 \
             --volume ${REGISTRY_PATH}:/var/lib/registry \
             --name registry registry:2
-          sleep 10
+          # Wait until the registry answers, for 60 seconds at most
+          if ! curl --silent --fail --output /dev/null --max-time 5 \
+            --retry 30 --retry-delay 2 --retry-max-time 60 --retry-all-errors \
+            http://localhost:5000/v2/; then
+            echo "::error::The Docker registry has not answered in 60 seconds."
+            exit 1
+          fi
 
       - name: Import Docker Images
         run: |
