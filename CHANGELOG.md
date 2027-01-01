@@ -4,6 +4,10 @@ This file only reflects the changes that are made in this image.
 Please refer to the [Salt 3008.7 Release Notes](https://docs.saltproject.io/en/3008/topics/releases/3008.7.html)
 for the list of changes in SaltStack.
 
+**3008.7_21**
+
+- Fix the built-in minion taking about 50 seconds to connect to the master after each start of the container, where the container has IPv6. Its master was `localhost`, which is also `::1` there, but the master only listens on IPv4. The minion now connects to `127.0.0.1`.
+
 **3008.7_20**
 
 - Reject more values of `SALT_MINION_ID` that are the name of a file or a directory of the keys of the master: `ssh`, `generated`, `master.pem`, `master.pub`, and the names of the signing key and of the signature. With `ssh`, the `salt` user lost access to the keys of `salt-ssh`; with `generated`, `app:gen-signed-keys` failed; and with the name of a file, the container did not start.

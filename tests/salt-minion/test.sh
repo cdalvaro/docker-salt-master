@@ -35,6 +35,13 @@ ok "salt-minion is running inside the container"
 wait_for_minion "${SALT_MINION_ID}" || error "salt-minion ready"
 ok "salt-minion ready"
 
+# Where the container has IPv6, a minion whose master is "localhost" starts with ::1, where the master does not listen.
+# It logs this warning when it changes to 127.0.0.1, after its authentication attempts time out.
+echo "==> Test salt-minion connects to the address where the master listens ..."
+docker-exec grep -F "Master ip address changed" /home/salt/data/logs/salt/minion &&
+  error "salt-minion connects to the master at its first address"
+ok "salt-minion connects to the master at its first address"
+
 # Test salt-minion version
 echo "==> Test salt-minion version with test.version ..."
 TEST_VERSION_OUTPUT="$(salt --out=json "${SALT_MINION_ID}" test.version || error "salt-minion test.version")"
