@@ -24,7 +24,12 @@ SUPERVISORCTL=(supervisorctl -c /etc/supervisor/supervisord.conf)
 #----------------------------------------------------------------------------------------------------------------------
 function check_salt_exporter_running() {
   local status
-  status="$(docker-exec "${SUPERVISORCTL[@]}" status salt-exporter || true)"
+  # supervisord reports STARTING until salt-exporter has been running for some seconds (startsecs)
+  for _ in {1..20}; do
+    status="$(docker-exec "${SUPERVISORCTL[@]}" status salt-exporter || true)"
+    [[ "${status}" == *STARTING* ]] || break
+    sleep 1
+  done
   echo "${status}"
   if grep -q 'RUNNING' <<<"${status}"; then
     ok "salt-exporter is running"
@@ -76,6 +81,7 @@ check_salt_exporter_running
 
 # Test the metrics endpoint
 echo "==> Test salt-exporter metrics endpoint ..."
+wait_for_port 2112 || error "salt-exporter is listening"
 curl -fsS -o /dev/null http://localhost:2112/metrics || error "salt-exporter metrics endpoint"
 ok "salt-exporter metrics endpoint"
 
@@ -86,7 +92,16 @@ wait_for_metric http://localhost:2112/metrics '^salt_health_minions_total 1$' "s
 
 # Test salt-exporter reads the salt-master event bus (ipc-file)
 echo "==> Test salt-exporter collects job events ..."
-salt "${SALT_MINION_ID}" test.ping || error "salt-minion test.ping"
+# salt-exporter connects to the event bus once salt-master has created it, and it does not see the previous events.
+# The job is sent again until salt-exporter collects it.
+for _ in {1..15}; do
+  salt "${SALT_MINION_ID}" test.ping || error "salt-minion test.ping"
+  METRICS="$(curl -fsS http://localhost:2112/metrics 2>/dev/null || true)"
+  if grep -qE '^salt_new_job_total\{function="test.ping"' <<<"${METRICS}"; then
+    break
+  fi
+  sleep 2
+done
 wait_for_metric http://localhost:2112/metrics '^salt_new_job_total\{function="test.ping"' "salt-exporter collects new jobs"
 wait_for_metric http://localhost:2112/metrics "^salt_responses_total\{minion=\"${SALT_MINION_ID}\",success=\"true\"\}" "salt-exporter collects minion responses"
 
@@ -120,6 +135,7 @@ check_salt_exporter_running
 
 # Test the port defined in config.yml
 echo "==> Test salt-exporter metrics endpoint on the configured port ..."
+wait_for_port 2113 || error "salt-exporter is listening on port 2113"
 curl -fsS -o /dev/null http://localhost:2113/metrics || error "salt-exporter metrics endpoint on port 2113"
 ok "salt-exporter metrics endpoint on port 2113"
 

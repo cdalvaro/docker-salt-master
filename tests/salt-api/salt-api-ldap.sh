@@ -108,6 +108,7 @@ ok "container started"
 
 # Test salt-api authentication as 'admin' user
 echo "==> Getting salt-api ${SALTAPI_ADMIN_USER} token ..."
+wait_for_port 8000 || error "salt-api is listening"
 CURL_OUTPUT="$(curl -sSk "${SALTAPI_URL%/}/login" \
   -H "Accept: application/x-yaml" \
   -d username="${SALTAPI_ADMIN_USER}" \
