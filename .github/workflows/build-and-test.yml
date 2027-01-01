@@ -74,17 +74,22 @@ jobs:
           echo "Created on: ${CREATED_ON}"
           echo "created_on=${CREATED_ON}" >> ${GITHUB_OUTPUT}
 
-  build:
-    name: Build
-    runs-on: ubuntu-24.04
+  # Each platform is built on a runner of its own architecture: emulating the other one is several times slower
+  build-image:
+    name: Build Image (${{ matrix.arch }})
+    runs-on: ${{ matrix.os }}
     permissions:
       contents: read
       id-token: write
     needs: metadata
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            arch: amd64
+          - os: ubuntu-24.04-arm
+            arch: arm64
     steps:
-      - name: Set Up QEMU
-        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
-
       - name: Set Up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
         with:
@@ -117,23 +122,26 @@ jobs:
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           file: ./Dockerfile
-          platforms: linux/amd64,linux/arm64
+          platforms: linux/${{ matrix.arch }}
           build-args: |
             VCS_REF=${{ needs.metadata.outputs.vcs_ref }}
             BUILD_DATE=${{ needs.metadata.outputs.created_on }}
             SALT_VERSION=${{ needs.metadata.outputs.salt_version }}
           push: true
           tags: ${{ env.IMAGE_NAME }}
-          # Same scopes as publish.yml: a pull request reads its own cache and, when it has none, the one of main
-          cache-from: type=gha,scope=base
-          cache-to: type=gha,mode=max,scope=base
+          # A pull request reads its own cache and the one that main exports for all the platforms (see publish.yml).
+          # It exports one scope per platform: a scope only keeps the cache of the last build exported to it.
+          cache-from: |
+            type=gha,scope=base-${{ matrix.arch }}
+            type=gha,scope=base
+          cache-to: type=gha,mode=max,scope=base-${{ matrix.arch }}
 
       - name: Build docker-salt-master Base Image without the Cache
         if: steps.base.outcome == 'failure'
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           file: ./Dockerfile
-          platforms: linux/amd64,linux/arm64
+          platforms: linux/${{ matrix.arch }}
           build-args: |
             VCS_REF=${{ needs.metadata.outputs.vcs_ref }}
             BUILD_DATE=${{ needs.metadata.outputs.created_on }}
@@ -142,33 +150,17 @@ jobs:
           tags: ${{ env.IMAGE_NAME }}
           no-cache: true
 
+      # Without cache: its base image is new in every build, so no layer can be reused
       - name: Build docker-salt-master SaltGUI Image
-        id: gui
-        continue-on-error: true
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           file: ./Dockerfile.gui
-          platforms: linux/amd64,linux/arm64
+          platforms: linux/${{ matrix.arch }}
           build-args: |
             BASE_IMAGE=${{ env.BASE_IMAGE }}
             BASE_TAG=${{ env.BASE_TAG }}
           push: true
           tags: ${{ env.IMAGE_NAME }}-gui
-          cache-from: type=gha,scope=gui
-          cache-to: type=gha,mode=max,scope=gui
-
-      - name: Build docker-salt-master SaltGUI Image without the Cache
-        if: steps.gui.outcome == 'failure'
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          file: ./Dockerfile.gui
-          platforms: linux/amd64,linux/arm64
-          build-args: |
-            BASE_IMAGE=${{ env.BASE_IMAGE }}
-            BASE_TAG=${{ env.BASE_TAG }}
-          push: true
-          tags: ${{ env.IMAGE_NAME }}-gui
-          no-cache: true
 
       - name: Stop Docker Registry
         run: docker stop registry
@@ -176,8 +168,24 @@ jobs:
       - name: Save Registry Data for Testing
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: docker-registry-data
+          name: docker-registry-data-${{ matrix.os }}
           path: ${{ env.REGISTRY_PATH }}
+
+  # Build is a required check of main. It keeps its name, and it fails when the image of any platform is missing.
+  build:
+    name: Build
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    needs: build-image
+    steps:
+      - name: Check the Builds of All the Platforms
+        env:
+          RESULT: ${{ needs.build-image.result }}
+        run: |
+          if [[ "${RESULT}" != "success" ]]; then
+            echo "::error::The images have not been built for all the platforms (${RESULT})."
+            exit 1
+          fi
 
   test:
     name: Test
@@ -185,7 +193,7 @@ jobs:
       contents: read
       id-token: write
     needs:
-      - build
+      - build-image
       - metadata
     strategy:
       matrix:
@@ -217,7 +225,7 @@ jobs:
       - name: Download Docker Registry Data from Build Job
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: docker-registry-data
+          name: docker-registry-data-${{ matrix.os }}
           path: ${{ env.REGISTRY_PATH }}
 
       - name: Start Docker Registry
