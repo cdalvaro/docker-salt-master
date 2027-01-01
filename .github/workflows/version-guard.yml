@@ -13,6 +13,7 @@ on:
       - entrypoint.sh
       - assets/**
       - .github/workflows/version-guard.yml
+      - .github/workflows/publish.yml
       - .github/workflows/ci_tools.sh
       - tests/**
 

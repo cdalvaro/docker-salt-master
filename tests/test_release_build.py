@@ -3,7 +3,9 @@
 import contextlib
 import hashlib
 import io
+import json
 import pathlib
+import re
 import runpy
 import subprocess
 import sys
@@ -130,6 +132,136 @@ class ReleaseBuildTests(unittest.TestCase):
                 script += 'check_image_revision_reset base head\ncheck_image_revision_changed base head\n'
                 result = subprocess.run(["bash", "-e", "-c", script], cwd=tmp, capture_output=True, text=True, check=False)
                 self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
+
+    def test_publish_paths(self):
+        # The paths that publish a new image are the ones a release compares before promoting an image.
+        workflow = (ROOT / ".github/workflows/publish.yml").read_text()
+        block = re.search(r"^    paths:\n((?:      - .+\n)+)", workflow, re.MULTILINE).group(1)
+        paths = [re.sub(r"/\*\*$", "", line.split("- ", 1)[1].strip()) for line in block.splitlines()]
+        result = subprocess.run(
+            ["bash", "-e", "-c", f'source "{ROOT}/.github/workflows/ci_tools.sh"; printf "%s\\n" "${{IMAGE_PATHS[@]}}"'],
+            capture_output=True, text=True, check=True,
+        )
+        self.assertEqual(paths, result.stdout.split())
+        for path in paths:
+            self.assertTrue((ROOT / path).exists(), path)
+
+    def test_image_promotion(self):
+        # Mock the registries and git's read output; execute the real shell functions.
+        mocks = r"""
+        docker() {
+          local image="$4" format="$6"
+          [[ "$1 $2 $3 $5" == "buildx imagetools inspect --format" ]] || return 2
+          if [[ "$format" == *Manifest* ]]; then
+            [[ "$image" == "$UNREADABLE"* ]] && return 1
+            if [[ "$image" == "$OTHER"* ]]; then echo '{"digest":"sha256:other"}'; else echo '{"digest":"sha256:main"}'; fi
+          else
+            [[ "$image" == "cdalvaro/docker-salt-master@sha256:main" ]] || return 2
+            printf '%s\n' "$IMAGE"
+          fi
+        }
+        git() {
+          case "$1" in
+            rev-parse) [[ "$4" == "$KNOWN_COMMIT^{commit}" ]] ;;
+            diff) printf '%s\n' "$*" >>"$GIT_LOG"; [[ "$CHANGED" == no ]] ;;
+          esac
+        }
+        """
+
+        def image(version="3008.7_19", revision="efc96160", platforms=("linux/amd64", "linux/arm64"), **other):
+            labels = {"org.opencontainers.image.version": version, "org.opencontainers.image.revision": revision}
+            configs = {platform: {"config": {"Labels": dict(labels, **other.get(platform, {}))}} for platform in platforms}
+            return json.dumps(configs if len(platforms) > 1 else configs[platforms[0]])
+
+        ok = {"image": image(), "known": "efc96160", "changed": "no", "other": "-", "unreadable": "-"}
+        cases = [
+            ("promoted", {}, "sha256:main"),
+            ("single platform", {"image": image(platforms=("linux/amd64",))}, "sha256:main"),
+            ("gui", {"suffix": "gui"}, "sha256:main"),
+            ("another version", {"image": image(version="3008.7_18")}, ""),
+            ("another salt version", {"image": image(version="3009.1_19")}, ""),
+            ("without labels", {"image": json.dumps({"linux/amd64": {"config": {}}})}, ""),
+            ("platforms of different builds",
+             {"image": image(**{"linux/arm64": {"org.opencontainers.image.revision": "c93c39ab"}}), "known": "c93c39ab"}, ""),
+            ("unknown commit", {"known": "c93c39ab"}, ""),
+            ("revision is not a commit", {"image": image(revision="--output=x"), "known": "--output=x"}, ""),
+            ("image files changed", {"changed": "yes"}, ""),
+            ("a registry has another image", {"other": "quay.io/"}, ""),
+            ("a registry can not be read", {"unreadable": "public.ecr.aws/"}, ""),
+        ]
+        for name, changes, expected in cases:
+            case = dict(ok, **changes)
+            with self.subTest(name), tempfile.TemporaryDirectory() as tmp:
+                output, git_log = pathlib.Path(tmp, "output"), pathlib.Path(tmp, "git")
+                script = f'source "{ROOT}/.github/workflows/ci_tools.sh"\n' + mocks
+                script += 'export_image_to_promote digest 3008.7_19 "$SUFFIX" abcdef12\n'
+                env = {
+                    "PATH": "/usr/bin:/bin", "GITHUB_OUTPUT": str(output), "GIT_LOG": str(git_log),
+                    "IMAGE_NAME": "cdalvaro/docker-salt-master", "EXTRA_REGISTRIES": "ghcr.io quay.io public.ecr.aws",
+                    "IMAGE": case["image"], "KNOWN_COMMIT": case["known"], "CHANGED": case["changed"],
+                    "OTHER": case["other"], "UNREADABLE": case["unreadable"], "SUFFIX": case.get("suffix", ""),
+                }
+                result = subprocess.run(["bash", "-e", "-c", script], env=env, capture_output=True, text=True, check=False)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual(output.read_text(), f"digest={expected}\n", result.stdout + result.stderr)
+                if expected:
+                    tag = "latest-gui" if case.get("suffix") else "latest"
+                    self.assertIn(f"cdalvaro/docker-salt-master:{tag} (sha256:main)", result.stderr)
+                    self.assertIn("efc96160 abcdef12 -- Dockerfile Dockerfile.gui", git_log.read_text())
+
+    def test_wait_for_main_build(self):
+        # Mock the GitHub API with the number of unfinished builds of each check; "error" is a failed request.
+        script = f'source "{ROOT}/.github/workflows/ci_tools.sh"\n' + r"""
+        gh() {
+          printf '%s\n' "$*" >>"$GH_LOG"
+          local answer; answer=$(sed -n "$(grep -c '^api' "$GH_LOG")p" <<<"${ANSWERS// /$'\n'}")
+          [[ "$answer" != error ]] && printf '%s\n' "${answer:-1}"
+        }
+        sleep() { printf 'sleep %s\n' "$1" >>"$GH_LOG"; }
+        wait_for_main_build abcdef12 "$TIMEOUT" 30
+        """
+        cases = [
+            ("no build", "0", 60, 1, 0, "No build of abcdef12 in main is running."),
+            ("build in progress", "1 1 0", 60, 3, 2, "No build of abcdef12 in main is running."),
+            ("build too long", "1 1 1 1", 60, 3, 2, "has not finished after 60 seconds."),
+            ("request failed", "1 error", 60, 2, 1, "can not be read."),
+        ]
+        for name, answers, timeout, requests, sleeps, message in cases:
+            with self.subTest(name), tempfile.TemporaryDirectory() as tmp:
+                log = pathlib.Path(tmp, "gh")
+                env = {
+                    "PATH": "/usr/bin:/bin", "GH_LOG": str(log), "ANSWERS": answers, "TIMEOUT": str(timeout),
+                    "GITHUB_REPOSITORY": "cdalvaro/docker-salt-master",
+                }
+                # The time limit turns a wait that never ends into a failure
+                result = subprocess.run(
+                    ["bash", "-e", "-c", script], env=env, capture_output=True, text=True, check=False, timeout=30,
+                )
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn(message, result.stdout.splitlines()[-1])
+                calls = log.read_text().splitlines()
+                self.assertEqual([len([c for c in calls if c.startswith(p)]) for p in ("api", "sleep 30")], [requests, sleeps])
+                self.assertIn("repos/cdalvaro/docker-salt-master/actions/workflows/publish.yml/runs", calls[0])
+                self.assertIn("head_sha=abcdef12 -f event=push", calls[0])
+
+    def test_promote_image(self):
+        script = f'source "{ROOT}/.github/workflows/ci_tools.sh"\n'
+        script += 'docker() { printf "%s\\n" "$*" >>"$DOCKER_LOG"; [[ "$*" != *"$FAIL"* ]]; }\n'
+        script += 'promote_image sha256:main "$TAGS"\n'
+        tags = [
+            "cdalvaro/docker-salt-master:3008.7_19-gui", "ghcr.io/cdalvaro/docker-salt-master:3008.7_19-gui",
+            "cdalvaro/docker-salt-master:lts-gui", "ghcr.io/cdalvaro/docker-salt-master:lts-gui",
+        ]
+        for fail, status, calls in (("nothing", 0, 4), ("ghcr.io", 1, 2)):
+            with self.subTest(fail=fail), tempfile.TemporaryDirectory() as tmp:
+                log = pathlib.Path(tmp, "docker")
+                env = {"PATH": "/usr/bin:/bin", "DOCKER_LOG": str(log), "TAGS": ",".join(tags), "FAIL": fail}
+                result = subprocess.run(["bash", "-e", "-c", script], env=env, capture_output=True, text=True, check=False)
+                self.assertEqual(result.returncode, status, result.stdout + result.stderr)
+                expected = [
+                    f"buildx imagetools create --tag {tag} {tag.rsplit(':', 1)[0]}@sha256:main" for tag in tags[:calls]
+                ]
+                self.assertEqual(log.read_text().splitlines(), expected)
 
 
 if __name__ == "__main__":

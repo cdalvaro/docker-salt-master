@@ -8,7 +8,8 @@ on:
   push:
     branches:
       - main
-    # Only the files that decide the content or the tags of the images publish a new one
+    # Only the files that decide the content or the tags of the images publish a new one.
+    # Keep it in sync with IMAGE_PATHS in ci_tools.sh.
     paths:
       - Dockerfile
       - Dockerfile.gui
@@ -92,6 +93,7 @@ jobs:
     name: Publish
     runs-on: ubuntu-24.04
     permissions:
+      actions: read
       id-token: write
       contents: read
       packages: write
@@ -100,7 +102,19 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # A release compares its commit with the one the published image was built from
+          fetch-depth: 0
           persist-credentials: false
+
+      # A release is usually published while its commit is still being built in main.
+      # It waits for that build, so it can promote its images instead of building them again.
+      - name: Wait for the Build of main
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: "${{ github.token }}"
+        run: |
+          source .github/workflows/ci_tools.sh
+          wait_for_main_build "${GITHUB_SHA}"
 
       - name: Set Up QEMU
         uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
@@ -140,7 +154,29 @@ jobs:
         with:
           registry-type: public
 
+      # A release does not build the images again when the ones published from main are equivalent:
+      # it adds its tags to them. Otherwise, it builds them.
+      - name: Find the Images to Promote
+        id: promote
+        if: github.event_name == 'release'
+        env:
+          TAG_NAME: "${{ github.event.release.tag_name }}"
+        run: |
+          source .github/workflows/ci_tools.sh
+          export_image_to_promote base "${TAG_NAME}" ""
+          export_image_to_promote gui "${TAG_NAME}" "gui"
+
+      - name: Promote Base Image
+        if: steps.promote.outputs.base != ''
+        env:
+          DIGEST: "${{ steps.promote.outputs.base }}"
+          TAGS: "${{ needs.metadata.outputs.tags }}"
+        run: |
+          source .github/workflows/ci_tools.sh
+          promote_image "${DIGEST}" "${TAGS}"
+
       - name: Build and Publish Base Image
+        if: steps.promote.outputs.base == ''
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
@@ -152,17 +188,27 @@ jobs:
             SALT_VERSION=${{ needs.metadata.outputs.salt_version }}
           outputs: |
             type=image,annotation-index.org.opencontainers.image.description=https://github.com/${{ github.repository }}
-          # Each image has its own scope: a scope only keeps the cache of the last build exported to it.
-          # Only the builds of main export it: it is the cache that pull requests can read.
-          cache-from: type=gha,scope=base
+          # The published images are always built from scratch, so they get the latest packages.
+          # The builds of main export the cache that pull requests read, one scope per image:
+          # a scope only keeps the cache of the last build exported to it.
           cache-to: ${{ github.event_name == 'push' && 'type=gha,mode=max,scope=base' || '' }}
-          # Releases are always built from scratch, so they get the latest packages
-          no-cache: ${{ github.event_name == 'release' }}
+          no-cache: true
           pull: true
           push: true
           tags: ${{ needs.metadata.outputs.tags }}
 
+      # The SaltGUI image is only promoted with its base image
+      - name: Promote SaltGUI Image
+        if: steps.promote.outputs.base != '' && steps.promote.outputs.gui != ''
+        env:
+          DIGEST: "${{ steps.promote.outputs.gui }}"
+          TAGS: "${{ needs.metadata.outputs.tags_gui }}"
+        run: |
+          source .github/workflows/ci_tools.sh
+          promote_image "${DIGEST}" "${TAGS}"
+
       - name: Build and Publish SaltGUI Image
+        if: steps.promote.outputs.base == '' || steps.promote.outputs.gui == ''
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
@@ -174,9 +220,8 @@ jobs:
             BASE_TAG=${{ github.event.release.tag_name || 'latest' }}
           outputs: |
             type=image,annotation-index.org.opencontainers.image.description=https://github.com/${{ github.repository }}
-          cache-from: type=gha,scope=gui
           cache-to: ${{ github.event_name == 'push' && 'type=gha,mode=max,scope=gui' || '' }}
-          no-cache: ${{ github.event_name == 'release' }}
+          no-cache: true
           pull: true
           push: true
           tags: ${{ needs.metadata.outputs.tags_gui }}
