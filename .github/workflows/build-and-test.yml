@@ -44,6 +44,9 @@ jobs:
       - name: Check ECR Login Guards
         run: python3 tests/test_ecr_login.py
 
+      - name: Check the Matrix of Test Suites
+        run: python3 tests/test_suites.py
+
       - name: Release Type
         id: salt_type
         env:
@@ -163,12 +166,20 @@ jobs:
           outputs: type=docker,dest=${{ runner.temp }}/images/gui.tar
           tags: ${{ env.IMAGE_NAME }}-gui
 
-      - name: Save the Images for Testing
+      # One artifact per image: each job of the tests needs only one of them.
+      # The layers inside the files are already compressed.
+      - name: Save the Base Image for Testing
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: docker-images-${{ matrix.os }}
-          path: ${{ runner.temp }}/images
-          # The layers inside the files are already compressed
+          name: docker-image-base-${{ matrix.os }}
+          path: ${{ runner.temp }}/images/base.tar
+          compression-level: 0
+
+      - name: Save the SaltGUI Image for Testing
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: docker-image-gui-${{ matrix.os }}
+          path: ${{ runner.temp }}/images/gui.tar
           compression-level: 0
 
   # Build is a required check of main. It keeps its name, and it fails when the image of any platform is missing.
@@ -187,8 +198,10 @@ jobs:
             exit 1
           fi
 
-  test:
-    name: Test
+  # Each suite runs in a job of its own: the suites use the same container name and the same ports,
+  # so they can not run at the same time in one runner.
+  test-suite:
+    name: Test Suite (${{ matrix.suite }}, ${{ matrix.os }})
     permissions:
       contents: read
       id-token: write
@@ -196,13 +209,49 @@ jobs:
       - build-image
       - metadata
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-24.04, ubuntu-24.04-arm]
+        suite:
+          - basic
+          - config-reloader
+          - gitfs
+          - gpg
+          - healthcheck
+          - keys-mount-point
+          - python-extra-packages
+          - salt-api
+          - salt-api-ldap
+          - salt-exporter
+          - salt-minion
+          - salt-ssh
+          - saltgui
+        # What a suite needs, when it is not the default:
+        #   script: its script is not tests/<suite>/test.sh
+        #   minion: it starts a salt-minion in the runner
+        #   gui: it tests the SaltGUI image
+        include:
+          - suite: basic
+            minion: true
+          - suite: gitfs
+            minion: true
+          - suite: gpg
+            minion: true
+          - suite: salt-api
+            minion: true
+          - suite: salt-api-ldap
+            script: tests/salt-api/salt-api-ldap.sh
+          - suite: saltgui
+            script: tests/salt-api/test.sh
+            minion: true
+            gui: true
     env:
       SALT_VERSION: ${{ needs.metadata.outputs.salt_version }}
       DOCKER_CLI_EXPERIMENTAL: enabled
       BOOTUP_WAIT_SECONDS: 20
+      IMAGE: ${{ matrix.gui && 'gui' || 'base' }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     steps:
       - name: Checkout Repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -222,17 +271,14 @@ jobs:
         with:
           registry-type: public
 
-      - name: Download the Images from the Build Job
+      - name: Download the Image from the Build Job
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: docker-images-${{ matrix.os }}
+          name: docker-image-${{ env.IMAGE }}-${{ matrix.os }}
           path: ${{ runner.temp }}/images
 
-      - name: Import Docker Images
-        run: |
-          docker load --input "${RUNNER_TEMP}/images/base.tar"
-          docker load --input "${RUNNER_TEMP}/images/gui.tar"
-          docker image inspect --format '{{ index .RepoTags 0 }}: {{ .Architecture }}' "${IMAGE_NAME}" "${IMAGE_NAME}-gui"
+      - name: Import Docker Image
+        run: docker load --input "${RUNNER_TEMP}/images/${IMAGE}.tar"
 
       - name: Setup Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -240,6 +286,7 @@ jobs:
           python-version: "3.10"
 
       - name: Install and Configure salt-minion
+        if: matrix.minion
         run: |
           # Install salt-minion from salt repos
           salt_bootstrap_url="https://github.com/saltstack/salt-bootstrap/releases/latest/download/bootstrap-salt.sh"
@@ -254,62 +301,30 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y jq
 
-      - name: Execute Basic Tests
-        if: always()
-        run: tests/basic/test.sh
-
-      - name: Execute Keys Mount Point Tests
-        if: always()
-        run: tests/keys-mount-point/test.sh
-
-      - name: Execute Healthcheck Tests
-        if: always()
-        run: tests/healthcheck/test.sh
-
-      - name: Execute salt-api Tests
-        if: always()
-        run: |
-          tests/salt-api/test.sh
-          tests/salt-api/salt-api-ldap.sh
-
-      - name: Execute salt-minion Tests
-        if: always()
-        run: tests/salt-minion/test.sh
-
-      - name: Execute salt-exporter Tests
-        if: always()
-        run: tests/salt-exporter/test.sh
-
-      - name: Execute salt-ssh Tests
-        if: always()
-        run: tests/salt-ssh/test.sh
-
-      - name: Execute GitFS Tests
-        if: always()
+      - name: Execute the Tests
         env:
-          GITFS_KEYS_DIR: tests/gitfs/data/keys/gitfs
+          IMAGE_NAME: ${{ env.IMAGE_NAME }}${{ matrix.gui && '-gui' || '' }}
+          SCRIPT: ${{ matrix.script || format('tests/{0}/test.sh', matrix.suite) }}
         run: |
-          mkdir -p "${GITFS_KEYS_DIR}"
-          cp tests/gitfs/ssh/gitfs_ed25519 "${GITFS_KEYS_DIR}"/gitfs_ssh
-          chmod 600 "${GITFS_KEYS_DIR}"/gitfs_ssh
-          cp tests/gitfs/ssh/gitfs_ed25519.pub "${GITFS_KEYS_DIR}"/gitfs_ssh.pub
-          chmod 644 "${GITFS_KEYS_DIR}"/gitfs_ssh.pub
-          tests/gitfs/test.sh
+          docker image inspect --format '{{ index .RepoTags 0 }}: {{ .Architecture }}' "${IMAGE_NAME}"
+          "${SCRIPT}"
 
-      - name: Execute config-reloader Tests
-        if: always()
-        run: tests/config-reloader/test.sh
-
-      - name: Execute GPG Tests
-        if: always()
-        run: tests/gpg/test.sh
-
-      - name: Python Extra Packages Tests
-        if: always()
-        run: tests/python-extra-packages/test.sh
-
-      - name: SaltGUI Tests
-        if: always()
+  # Test (…) are required checks of main. They keep their names, and they fail when any suite fails.
+  # A job can not wait for a part of a matrix, so both report the result of the suites of all the platforms.
+  test:
+    name: Test (${{ matrix.os }})
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    needs: test-suite
+    strategy:
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    steps:
+      - name: Check the Test Suites
         env:
-          IMAGE_NAME: ${{ env.IMAGE_NAME }}-gui
-        run: tests/salt-api/test.sh
+          RESULT: ${{ needs.test-suite.result }}
+        run: |
+          if [[ "${RESULT}" != "success" ]]; then
+            echo "::error::Not all the test suites have passed (${RESULT}). See the Test Suite jobs."
+            exit 1
+          fi
