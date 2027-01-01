@@ -17,10 +17,10 @@ on:
       - main
 
 env:
-  BASE_IMAGE: localhost:5000/${{ github.repository }}
+  # The images are not pushed to any registry: the Build Image jobs save them to files for the Test jobs
+  BASE_IMAGE: ${{ github.repository }}
   BASE_TAG: test-${{ github.sha }}
-  IMAGE_NAME: localhost:5000/${{ github.repository }}:test-${{ github.sha }}
-  REGISTRY_PATH: ${{ github.workspace }}/registry
+  IMAGE_NAME: ${{ github.repository }}:test-${{ github.sha }}
 
 permissions: {}
 
@@ -92,8 +92,6 @@ jobs:
     steps:
       - name: Set Up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-        with:
-          driver-opts: network=host
 
       - name: Configure read-only AWS credentials
         if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
@@ -108,19 +106,6 @@ jobs:
         with:
           registry-type: public
 
-      - name: Start Docker registry
-        run: |
-          docker run --rm --detach --publish 5000:5000 \
-            --volume ${REGISTRY_PATH}:/var/lib/registry \
-            --name registry registry:2
-          # Wait until the registry answers, for 60 seconds at most
-          if ! curl --silent --fail --output /dev/null --max-time 5 \
-            --retry 30 --retry-delay 2 --retry-max-time 60 --retry-all-errors \
-            http://localhost:5000/v2/; then
-            echo "::error::The Docker registry has not answered in 60 seconds."
-            exit 1
-          fi
-
       # The cache is only an optimization. It can keep the entry of a layer whose content is gone,
       # and then the build fails when it needs that layer. In that case, the image is built again without it.
       - name: Build docker-salt-master Base Image
@@ -134,7 +119,10 @@ jobs:
             VCS_REF=${{ needs.metadata.outputs.vcs_ref }}
             BUILD_DATE=${{ needs.metadata.outputs.created_on }}
             SALT_VERSION=${{ needs.metadata.outputs.salt_version }}
-          push: true
+          # The file is for the Test jobs. The directory is for the build of the SaltGUI image.
+          outputs: |
+            type=docker,dest=${{ runner.temp }}/images/base.tar
+            type=oci,dest=${{ runner.temp }}/base-image,tar=false
           tags: ${{ env.IMAGE_NAME }}
           # A pull request reads its own cache and the one that main exports for all the platforms (see publish.yml).
           # It exports one scope per platform: a scope only keeps the cache of the last build exported to it.
@@ -153,7 +141,9 @@ jobs:
             VCS_REF=${{ needs.metadata.outputs.vcs_ref }}
             BUILD_DATE=${{ needs.metadata.outputs.created_on }}
             SALT_VERSION=${{ needs.metadata.outputs.salt_version }}
-          push: true
+          outputs: |
+            type=docker,dest=${{ runner.temp }}/images/base.tar
+            type=oci,dest=${{ runner.temp }}/base-image,tar=false
           tags: ${{ env.IMAGE_NAME }}
           no-cache: true
 
@@ -166,17 +156,20 @@ jobs:
           build-args: |
             BASE_IMAGE=${{ env.BASE_IMAGE }}
             BASE_TAG=${{ env.BASE_TAG }}
-          push: true
+          # The builder can not see the images of the Docker daemon, and it would look for the base image
+          # in a registry. This makes it take the image that the previous step has just built.
+          build-contexts: |
+            ${{ env.IMAGE_NAME }}=oci-layout://${{ runner.temp }}/base-image
+          outputs: type=docker,dest=${{ runner.temp }}/images/gui.tar
           tags: ${{ env.IMAGE_NAME }}-gui
 
-      - name: Stop Docker Registry
-        run: docker stop registry
-
-      - name: Save Registry Data for Testing
+      - name: Save the Images for Testing
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: docker-registry-data-${{ matrix.os }}
-          path: ${{ env.REGISTRY_PATH }}
+          name: docker-images-${{ matrix.os }}
+          path: ${{ runner.temp }}/images
+          # The layers inside the files are already compressed
+          compression-level: 0
 
   # Build is a required check of main. It keeps its name, and it fails when the image of any platform is missing.
   build:
@@ -229,29 +222,17 @@ jobs:
         with:
           registry-type: public
 
-      - name: Download Docker Registry Data from Build Job
+      - name: Download the Images from the Build Job
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: docker-registry-data-${{ matrix.os }}
-          path: ${{ env.REGISTRY_PATH }}
-
-      - name: Start Docker Registry
-        run: |
-          docker run --rm --detach --publish 5000:5000 \
-            --volume ${REGISTRY_PATH}:/var/lib/registry \
-            --name registry registry:2
-          # Wait until the registry answers, for 60 seconds at most
-          if ! curl --silent --fail --output /dev/null --max-time 5 \
-            --retry 30 --retry-delay 2 --retry-max-time 60 --retry-all-errors \
-            http://localhost:5000/v2/; then
-            echo "::error::The Docker registry has not answered in 60 seconds."
-            exit 1
-          fi
+          name: docker-images-${{ matrix.os }}
+          path: ${{ runner.temp }}/images
 
       - name: Import Docker Images
         run: |
-          docker pull ${IMAGE_NAME}
-          docker pull ${IMAGE_NAME}-gui
+          docker load --input "${RUNNER_TEMP}/images/base.tar"
+          docker load --input "${RUNNER_TEMP}/images/gui.tar"
+          docker image inspect --format '{{ index .RepoTags 0 }}: {{ .Architecture }}' "${IMAGE_NAME}" "${IMAGE_NAME}-gui"
 
       - name: Setup Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -332,8 +313,3 @@ jobs:
         env:
           IMAGE_NAME: ${{ env.IMAGE_NAME }}-gui
         run: tests/salt-api/test.sh
-
-      - name: Cleanup
-        if: always()
-        run: |
-          docker rm --force registry
