@@ -37,8 +37,6 @@ function export_image_tags() {
 
   if [[ "${RELEASE_NAME,,}" =~ lts$ ]]; then
     IMAGE_TAGS+=('lts')
-  elif [[ "${RELEASE_NAME,,}" =~ sts$ ]]; then
-    IMAGE_TAGS+=('sts')
   fi
   echo "Tags: ${IMAGE_TAGS[*]}"
 
@@ -71,9 +69,7 @@ function export_release_type_from_labels() {
   local LABELS="$2"
 
   local TYPE='latest'
-  if echo "$LABELS" | jq -e 'any(.[]; .name == "sts")' > /dev/null; then
-    TYPE='sts'
-  elif echo "$LABELS" | jq -e 'any(.[]; .name == "lts")' > /dev/null; then
+  if echo "$LABELS" | jq -e 'any(.[]; .name == "lts")' > /dev/null; then
     TYPE='lts'
   fi
 
@@ -96,8 +92,6 @@ function export_salt_version() {
   local VERSION_FILE="VERSION"
   if [[ "${RELEASE_NAME,,}" =~ lts$ ]]; then
     VERSION_FILE="VERSION_LTS"
-  elif [[ "${RELEASE_NAME,,}" =~ sts$ ]]; then
-    VERSION_FILE="VERSION_STS"
   fi
 
   local SALT_VERSION
@@ -292,7 +286,7 @@ function check_image_revision_reset() {
   local HEAD_REF="${2:-HEAD}"
 
   local changed_version_files
-  changed_version_files=$(git diff --name-only --diff-filter=d "${BASE_REF}...${HEAD_REF}" -- VERSION VERSION_STS VERSION_LTS)
+  changed_version_files=$(git diff --name-only --diff-filter=d "${BASE_REF}...${HEAD_REF}" -- VERSION VERSION_LTS)
 
   if [[ -z "${changed_version_files}" ]]; then
     echo "No VERSION files changed; IMAGE_REVISION check not required."
@@ -327,7 +321,7 @@ function check_image_revision_changed() {
   local HEAD_REF="${2:-HEAD}"
 
   local changed_version_files
-  changed_version_files=$(git diff --name-only --diff-filter=d "${BASE_REF}...${HEAD_REF}" -- VERSION VERSION_STS VERSION_LTS)
+  changed_version_files=$(git diff --name-only --diff-filter=d "${BASE_REF}...${HEAD_REF}" -- VERSION VERSION_LTS)
   if [[ -n "${changed_version_files}" ]]; then
     echo "Salt version changed; IMAGE_REVISION reset is checked separately."
     return 0
