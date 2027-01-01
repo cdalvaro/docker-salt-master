@@ -30,6 +30,10 @@ def matrix_scripts():
 
 
 class TestSuitesTests(unittest.TestCase):
+    def test_only_saltgui_uses_the_gui_image(self):
+        gui_suites = {suite for suite, fields in matrix_includes().items() if fields.get("gui") == "true"}
+        self.assertEqual(gui_suites, {"saltgui"})
+
     def test_every_test_script_runs_in_the_matrix(self):
         scripts = matrix_scripts()
         in_repository = {
