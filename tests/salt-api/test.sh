@@ -79,6 +79,7 @@ ok "certificate subjectAltName"
 
 # Test salt-api authentication, verifying the self-signed certificate
 echo "==> Getting salt-api token ..."
+wait_for_port 8000 || error "salt-api is listening"
 CURL_OUTPUT="$(curl -sS --cacert "${CERTS_DIR}/localhost.crt" "${SALTAPI_URL%/}/login" \
   -H "Accept: application/x-yaml" \
   -d username="${SALTAPI_USER}" \
@@ -128,6 +129,7 @@ check_equal "$(sha256sum "${CERTS_DIR}/localhost.crt")" "${GENERATED_CERT}" "exi
 
 # Test salt-api authentication
 echo "==> Getting salt-api token (pass via file) ..."
+wait_for_port 8000 || error "salt-api is listening"
 CURL_OUTPUT="$(curl -sSk "${SALTAPI_URL%/}/login" \
   -H "Accept: application/x-yaml" \
   -d username="${SALTAPI_USER}" \

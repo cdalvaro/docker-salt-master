@@ -37,8 +37,6 @@ function export_image_tags() {
 
   if [[ "${RELEASE_NAME,,}" =~ lts$ ]]; then
     IMAGE_TAGS+=('lts')
-  elif [[ "${RELEASE_NAME,,}" =~ sts$ ]]; then
-    IMAGE_TAGS+=('sts')
   fi
   echo "Tags: ${IMAGE_TAGS[*]}"
 
@@ -71,9 +69,7 @@ function export_release_type_from_labels() {
   local LABELS="$2"
 
   local TYPE='latest'
-  if echo "$LABELS" | jq -e 'any(.[]; .name == "sts")' > /dev/null; then
-    TYPE='sts'
-  elif echo "$LABELS" | jq -e 'any(.[]; .name == "lts")' > /dev/null; then
+  if echo "$LABELS" | jq -e 'any(.[]; .name == "lts")' > /dev/null; then
     TYPE='lts'
   fi
 
@@ -96,8 +92,6 @@ function export_salt_version() {
   local VERSION_FILE="VERSION"
   if [[ "${RELEASE_NAME,,}" =~ lts$ ]]; then
     VERSION_FILE="VERSION_LTS"
-  elif [[ "${RELEASE_NAME,,}" =~ sts$ ]]; then
-    VERSION_FILE="VERSION_STS"
   fi
 
   local SALT_VERSION
@@ -278,6 +272,39 @@ function promote_image() {
 }
 
 #---  FUNCTION  -------------------------------------------------------------------------------------------------------
+#          NAME:  publish_image
+#   DESCRIPTION:  Publish a multi-platform image from the images of each platform,
+#                 which the build jobs have pushed by digest to the first registry.
+#                 One image index is pushed with all the tags, so the image has the same digest in all the registries,
+#                 as a release requires to promote it.
+#     ARGUMENTS:
+#             1:  The tags of the image, as a comma-separated list of image references.
+#             2:  The image: base or gui.
+#             3:  The directory with the digests: <directory>/digests-<architecture>/<image>.
+#----------------------------------------------------------------------------------------------------------------------
+function publish_image() {
+  local TAGS="${1:?image tags required}"
+  local IMAGE="${2:?image required}"
+  local DIGESTS_DIR="${3:?digests directory required}"
+
+  local args=() tag arch digest
+  for tag in ${TAGS//,/ }; do
+    args+=(--tag "${tag}")
+  done
+  for arch in ${ARCHITECTURES}; do
+    if ! digest=$(cat "${DIGESTS_DIR}/digests-${arch}/${IMAGE}") || [[ ! "${digest}" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+      echo "The digest of the ${IMAGE} image for ${arch} is not valid: '${digest}'." >&2
+      return 1
+    fi
+    echo "${IMAGE} image for ${arch}: ${IMAGE_NAME}@${digest}"
+    args+=("${IMAGE_NAME}@${digest}")
+  done
+
+  docker buildx imagetools create \
+    --annotation "index:org.opencontainers.image.description=https://github.com/${GITHUB_REPOSITORY}" "${args[@]}"
+}
+
+#---  FUNCTION  -------------------------------------------------------------------------------------------------------
 #          NAME:  check_image_revision_reset
 #   DESCRIPTION:  Ensure IMAGE_REVISION is reset to an empty string whenever a
 #                 VERSION file is bumped. A Salt version bump starts a new image
@@ -292,7 +319,7 @@ function check_image_revision_reset() {
   local HEAD_REF="${2:-HEAD}"
 
   local changed_version_files
-  changed_version_files=$(git diff --name-only --diff-filter=d "${BASE_REF}...${HEAD_REF}" -- VERSION VERSION_STS VERSION_LTS)
+  changed_version_files=$(git diff --name-only --diff-filter=d "${BASE_REF}...${HEAD_REF}" -- VERSION VERSION_LTS)
 
   if [[ -z "${changed_version_files}" ]]; then
     echo "No VERSION files changed; IMAGE_REVISION check not required."
@@ -327,7 +354,7 @@ function check_image_revision_changed() {
   local HEAD_REF="${2:-HEAD}"
 
   local changed_version_files
-  changed_version_files=$(git diff --name-only --diff-filter=d "${BASE_REF}...${HEAD_REF}" -- VERSION VERSION_STS VERSION_LTS)
+  changed_version_files=$(git diff --name-only --diff-filter=d "${BASE_REF}...${HEAD_REF}" -- VERSION VERSION_LTS)
   if [[ -n "${changed_version_files}" ]]; then
     echo "Salt version changed; IMAGE_REVISION reset is checked separately."
     return 0

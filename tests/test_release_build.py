@@ -297,6 +297,56 @@ class ReleaseBuildTests(unittest.TestCase):
                 ]
                 self.assertEqual(log.read_text().splitlines(), expected)
 
+    def test_publish_image(self):
+        script = f'source "{ROOT}/.github/workflows/ci_tools.sh"\n'
+        script += 'docker() { printf "%s\\n" "$*" >>"$DOCKER_LOG"; }\n'
+        script += 'publish_image "$TAGS" gui "$DIGESTS"\n'
+        tags = ["cdalvaro/docker-salt-master:latest-gui", "ghcr.io/cdalvaro/docker-salt-master:latest-gui"]
+        amd64, arm64, base = ("sha256:" + letter * 64 for letter in "abc")
+        cases = (
+            ("all the platforms", {"amd64": amd64, "arm64": arm64}, 0),
+            ("a platform is missing", {"amd64": amd64}, 1),
+            ("an empty digest", {"amd64": amd64, "arm64": ""}, 1),
+            ("not a digest", {"amd64": amd64, "arm64": "latest"}, 1),
+        )
+        for name, digests, status in cases:
+            with self.subTest(name), tempfile.TemporaryDirectory() as tmp:
+                for arch, digest in digests.items():
+                    directory = pathlib.Path(tmp, f"digests-{arch}")
+                    directory.mkdir()
+                    (directory / "gui").write_text(f"{digest}\n")
+                    (directory / "base").write_text(f"{base}\n")
+                log = pathlib.Path(tmp, "docker")
+                env = {
+                    "PATH": os.environ["PATH"], "DOCKER_LOG": str(log), "TAGS": ",".join(tags), "DIGESTS": tmp,
+                    "IMAGE_NAME": "cdalvaro/docker-salt-master", "ARCHITECTURES": "amd64 arm64",
+                    "GITHUB_REPOSITORY": "cdalvaro/docker-salt-master",
+                }
+                result = subprocess.run(["bash", "-e", "-c", script], env=env, capture_output=True, text=True, check=False)
+                self.assertEqual(result.returncode, status, result.stdout + result.stderr)
+                if status:
+                    # Nothing is published without the images of all the platforms
+                    self.assertFalse(log.exists())
+                    continue
+                expected = (
+                    "buildx imagetools create --annotation"
+                    " index:org.opencontainers.image.description=https://github.com/cdalvaro/docker-salt-master"
+                    f" --tag {tags[0]} --tag {tags[1]}"
+                    f" cdalvaro/docker-salt-master@{amd64} cdalvaro/docker-salt-master@{arm64}"
+                )
+                self.assertEqual(log.read_text().splitlines(), [expected])
+
+    def test_publish_architectures(self):
+        # The publish job joins the images of the architectures that the build job builds,
+        # and a pull request reads the cache that the build job exports for its architecture.
+        publish = (ROOT / ".github/workflows/publish.yml").read_text()
+        pull_request = (ROOT / ".github/workflows/build-and-test.yml").read_text()
+        architectures = re.search(r"^  ARCHITECTURES: (.+)$", publish, re.MULTILINE).group(1).split()
+        self.assertEqual(re.findall(r"^            arch: (\S+)$", publish, re.MULTILINE), architectures)
+        self.assertEqual(re.findall(r"^            arch: (\S+)$", pull_request, re.MULTILINE), architectures)
+        self.assertIn("format('type=gha,mode=max,scope=base-{0}', matrix.arch)", publish)
+        self.assertIn("cache-from: type=gha,scope=base-${{ matrix.arch }}\n", pull_request)
+
 
 if __name__ == "__main__":
     unittest.main()

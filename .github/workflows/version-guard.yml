@@ -6,7 +6,6 @@ on:
       - main
     paths:
       - VERSION
-      - VERSION_STS
       - VERSION_LTS
       - Dockerfile
       - Dockerfile.gui

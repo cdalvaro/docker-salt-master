@@ -32,7 +32,12 @@ ok "healthcheck"
 
 # Check container is healthy
 echo "==> Checking container status ..."
-HEALTHCHECK_STATUS=$(docker inspect --format='{{.State.Health.Status}}' "${CONTAINER_NAME}")
+# Docker executes the first health check after the interval
+for _ in {1..20}; do
+  HEALTHCHECK_STATUS=$(docker inspect --format='{{.State.Health.Status}}' "${CONTAINER_NAME}")
+  [[ "${HEALTHCHECK_STATUS}" == "starting" ]] || break
+  sleep 2
+done
 check_equal "${HEALTHCHECK_STATUS}" "healthy" "container is healthy"
 
 # Check minions are not disturbed. The health check has been executed several times at this point

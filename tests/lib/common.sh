@@ -36,7 +36,7 @@ export PLATFORM=${PLATFORM:-$(docker version --format='{{.Server.Os}}/{{.Server.
 
 #---  ENV VARIABLE  ---------------------------------------------------------------------------------------------------
 #          NAME:  BOOTUP_WAIT_SECONDS
-#   DESCRIPTION:  The number of seconds to wait for the container to boot up. Default: 60.
+#   DESCRIPTION:  The maximum number of seconds to wait for salt-master to be ready. Default: 60.
 #----------------------------------------------------------------------------------------------------------------------
 export BOOTUP_WAIT_SECONDS=${BOOTUP_WAIT_SECONDS:-60}
 
@@ -58,7 +58,6 @@ function cleanup() {
   if [[ -n "${salt_master_container}" ]]; then
     echo "  - Removing ${CONTAINER_NAME} docker container ..."
     docker container rm --force --volumes "${salt_master_container}" >/dev/null
-    sleep 5
   fi
 
   if [[ -f "${SCRIPT_PATH:?}/salt-minion.pid" ]]; then
@@ -165,6 +164,26 @@ function wait_for_minion() {
   done
 
   return 1
+}
+
+#---  FUNCTION  -------------------------------------------------------------------------------------------------------
+#          NAME:  wait_for_port
+#   DESCRIPTION:  Wait until a service of the container accepts connections in a port.
+#                 It is checked inside the container: a port published in the host accepts connections
+#                 before the service is listening.
+#     ARGUMENTS:
+#             1:  The port.
+#             2:  The maximum number of seconds to wait (default: 30).
+#----------------------------------------------------------------------------------------------------------------------
+function wait_for_port() {
+  local port="$1"
+  local timeout_seconds="${2:-30}"
+  local start_seconds=${SECONDS}
+
+  while ! docker exec "${CONTAINER_NAME}" bash -c "exec 3<>/dev/tcp/127.0.0.1/${port}" >/dev/null 2>&1; do
+    ((SECONDS - start_seconds < timeout_seconds)) || return 1
+    sleep 1
+  done
 }
 
 #---  FUNCTION  -------------------------------------------------------------------------------------------------------
@@ -280,8 +299,18 @@ EOF
     --volume "${SCRIPT_PATH}/config":/home/salt/data/config:ro \
     "${IMAGE_NAME}" || return 1
 
-  echo "==> Waiting ${BOOTUP_WAIT_SECONDS} seconds for the container to be ready ..."
-  sleep "${BOOTUP_WAIT_SECONDS}"
+  # It goes on when salt-master accepts requests or the container exits. After the maximum wait, it goes on too:
+  # a test whose container needs more time waits for what it needs.
+  echo "==> Waiting for the container to be ready (up to ${BOOTUP_WAIT_SECONDS} seconds) ..."
+  local start_seconds=${SECONDS}
+  while ((SECONDS - start_seconds < BOOTUP_WAIT_SECONDS)); do
+    [[ "$(docker inspect "${CONTAINER_NAME}" --format='{{.State.Running}}' 2>/dev/null)" == true ]] || break
+    if wait_for_port 4506 0; then
+      echo "    salt-master is listening after $((SECONDS - start_seconds)) seconds"
+      break
+    fi
+    sleep 1
+  done
   # Returns 0 for containers still running or successfully exited
   return "$(docker inspect ${CONTAINER_NAME} --format="{{.State.ExitCode}}")"
 
@@ -311,7 +340,9 @@ EOF
 
   echo "==> Starting salt-minion ..."
   sudo salt-minion --log-file-level=info --daemon --pid-file "${SCRIPT_PATH}/salt-minion.pid" &
-  sleep 40
+
+  # The master accepts its key (autosign_grains), and then the minion answers
+  wait_for_minion "${TEST_MINION_ID}" 60 || return 1
 
   test -n "$(pgrep -f salt-minion)"
 }

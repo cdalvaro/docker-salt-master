@@ -68,7 +68,12 @@ function gen_master_keypair() {
 function assert_master_running() {
   local message="$1"
   local status=
-  status="$(docker-exec "${SUPERVISORCTL[@]}" status salt-master 2>/dev/null || true)"
+  # supervisord reports STARTING until salt-master has been running for some seconds (startsecs)
+  for _ in {1..20}; do
+    status="$(docker-exec "${SUPERVISORCTL[@]}" status salt-master 2>/dev/null || true)"
+    [[ "${status}" == *STARTING* ]] || break
+    sleep 1
+  done
   if [[ "${status}" == *RUNNING* ]]; then
     ok "${message}"
   else

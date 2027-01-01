@@ -127,11 +127,9 @@ jobs:
             type=docker,dest=${{ runner.temp }}/images/base.tar
             type=oci,dest=${{ runner.temp }}/base-image,tar=false
           tags: ${{ env.IMAGE_NAME }}
-          # A pull request reads its own cache and the one that main exports for all the platforms (see publish.yml).
-          # It exports one scope per platform: a scope only keeps the cache of the last build exported to it.
-          cache-from: |
-            type=gha,scope=base-${{ matrix.arch }}
-            type=gha,scope=base
+          # A pull request reads its own cache and the one that main exports (see publish.yml), which has the same name.
+          # There is one scope per platform: a scope only keeps the cache of the last build exported to it.
+          cache-from: type=gha,scope=base-${{ matrix.arch }}
           cache-to: type=gha,mode=max,scope=base-${{ matrix.arch }}
 
       - name: Build docker-salt-master Base Image without the Cache
@@ -309,16 +307,12 @@ jobs:
           docker image inspect --format '{{ index .RepoTags 0 }}: {{ .Architecture }}' "${IMAGE_NAME}"
           "${SCRIPT}"
 
-  # Test (…) are required checks of main. They keep their names, and they fail when any suite fails.
-  # A job can not wait for a part of a matrix, so both report the result of the suites of all the platforms.
+  # Test is a required check of main. It fails when any suite of any platform fails.
   test:
-    name: Test (${{ matrix.os }})
+    name: Test
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     needs: test-suite
-    strategy:
-      matrix:
-        os: [ubuntu-24.04, ubuntu-24.04-arm]
     steps:
       - name: Check the Test Suites
         env:
