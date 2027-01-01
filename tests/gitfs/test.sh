@@ -16,6 +16,17 @@ trap cleanup EXIT
 
 export GITFS_KEYS_DIR=${GITFS_KEYS_DIR:-tests/gitfs/data/keys/gitfs}
 
+# Git does not keep the permissions that ssh requires for a private key,
+# so the keys of the repository are copied with the right ones
+if [[ ! -f "${GITFS_KEYS_DIR}/gitfs_ssh" && ! -f "${GITFS_KEYS_DIR}/gitfs_ssh.pub" ]]; then
+  echo "==> Copying gitfs keys to ${GITFS_KEYS_DIR} ..."
+  mkdir -p "${GITFS_KEYS_DIR}"
+  cp "${SCRIPT_PATH}/ssh/gitfs_ed25519" "${GITFS_KEYS_DIR}/gitfs_ssh"
+  chmod 600 "${GITFS_KEYS_DIR}/gitfs_ssh"
+  cp "${SCRIPT_PATH}/ssh/gitfs_ed25519.pub" "${GITFS_KEYS_DIR}/gitfs_ssh.pub"
+  chmod 644 "${GITFS_KEYS_DIR}/gitfs_ssh.pub"
+fi
+
 # Check gitfs keys are present
 echo "==> Checking gitfs keys are present ..."
 if [[ ! -f "${GITFS_KEYS_DIR}/gitfs_ssh" || ! -f "${GITFS_KEYS_DIR}/gitfs_ssh.pub" ]]; then

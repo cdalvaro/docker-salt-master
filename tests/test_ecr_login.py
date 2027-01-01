@@ -11,7 +11,7 @@ GUARD = "github.event_name != 'pull_request' || github.event.pull_request.head.r
 class ECRLoginTests(unittest.TestCase):
     def test_login_is_guarded_and_precedes_image_operations(self):
         workflows = {
-            "build-and-test.yml": {"build-image": "Build docker-salt-master Base Image", "test": "Execute Basic Tests"},
+            "build-and-test.yml": {"build-image": "Build docker-salt-master Base Image", "test-suite": "Execute the Tests"},
             "security-analysis.yml": {"security-analysis": "Build docker-salt-master Base Image"},
         }
         for filename, targets in workflows.items():
