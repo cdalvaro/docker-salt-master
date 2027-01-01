@@ -152,16 +152,20 @@ function wait_for_main_build() {
 #                 The image can be promoted when it is the same one in all the registries,
 #                 it has the version of the release, and no file that produces the image has changed
 #                 between the commit it was built from and the commit of the release.
+#                 An image built on top of another one must also contain the layers of the one that is promoted:
+#                 a build of main that fails after publishing the first image leaves the second one with the old base.
 #                 Print its digest. Otherwise, explain the reason and return an error.
 #     ARGUMENTS:
 #             1:  The release tag.
 #             2:  The tag suffix.
 #             3:  The git ref/sha of the release (default: HEAD).
+#             4:  The digest of the base image that is promoted, for an image built on top of it.
 #----------------------------------------------------------------------------------------------------------------------
 function find_image_to_promote() {
   local RELEASE_TAG="${1:?release tag required}"
   local TAG_SUFFIX="${2:-}"
   local HEAD_REF="${3:-HEAD}"
+  local BASE_DIGEST="${4:-}"
 
   local SOURCE_TAG="latest${TAG_SUFFIX:+-${TAG_SUFFIX}}"
 
@@ -180,11 +184,11 @@ function find_image_to_promote() {
   done
 
   # A multi-platform image has one configuration per platform: all of them must have the same labels
-  local labels
-  if ! labels=$(docker buildx imagetools inspect "${IMAGE_NAME}@${DIGEST}" --format '{{json .Image}}' |
-    jq -ec '(if has("config") then [.] else [.[]] end)
+  local config labels
+  if ! config=$(docker buildx imagetools inspect "${IMAGE_NAME}@${DIGEST}" --format '{{json .Image}}') ||
+    ! labels=$(jq -ec '(if has("config") then [.] else [.[]] end)
       | map(.config.Labels | [."org.opencontainers.image.version", ."org.opencontainers.image.revision"])
-      | unique | if length == 1 then .[0] else error("different labels") end'); then
+      | unique | if length == 1 then .[0] else error("different labels") end' <<<"${config}"); then
     echo "The labels of ${IMAGE_NAME}:${SOURCE_TAG} can not be read." >&2
     return 1
   fi
@@ -208,35 +212,51 @@ function find_image_to_promote() {
     return 1
   fi
 
+  # The layers of an image start with the ones of its base image, in the same order, on every platform
+  if [[ -n "${BASE_DIGEST}" ]]; then
+    local base_config
+    if ! base_config=$(docker buildx imagetools inspect "${IMAGE_NAME}@${BASE_DIGEST}" --format '{{json .Image}}') ||
+      ! jq -es 'def platforms: if has("config") then {"": .} else . end;
+        (.[0] | platforms) as $base | (.[1] | platforms) as $image
+        | all($base | keys[]; . as $platform
+          | ($base[$platform].rootfs.diff_ids // []) as $layers
+          | ($layers | length) > 0
+            and ($image[$platform].rootfs.diff_ids // [])[:($layers | length)] == $layers)' \
+        <<<"${base_config} ${config}" >/dev/null; then
+      echo "${IMAGE_NAME}:${SOURCE_TAG} was not built on top of the base image that is promoted (${BASE_DIGEST})." >&2
+      return 1
+    fi
+  fi
+
   echo "${IMAGE_NAME}:${SOURCE_TAG} (${DIGEST}) is version ${version}, built from ${revision}." >&2
   echo "${DIGEST}"
 }
 
 #---  FUNCTION  -------------------------------------------------------------------------------------------------------
-#          NAME:  export_image_to_promote
-#   DESCRIPTION:  Export, as a GitHub output variable, the digest of the published image that a release can reuse.
-#                 The value is empty when there is none, and the image has to be built.
+#          NAME:  export_images_to_promote
+#   DESCRIPTION:  Export, as the GitHub output variables 'base' and 'gui', the digests of the published images
+#                 that a release can reuse. A value is empty when there is none, and that image has to be built.
+#                 The SaltGUI image is only reused with the base image it was built on.
 #     ARGUMENTS:
-#             1:  The GitHub output variable name.
-#             2:  The release tag.
-#             3:  The tag suffix.
-#             4:  The git ref/sha of the release (default: HEAD).
+#             1:  The release tag.
+#             2:  The git ref/sha of the release (default: HEAD).
 #----------------------------------------------------------------------------------------------------------------------
-function export_image_to_promote() {
-  local OUTPUT_ID="${1:?GitHub output variable name required}"
-  local RELEASE_TAG="${2:?release tag required}"
-  local TAG_SUFFIX="${3:-}"
-  local HEAD_REF="${4:-HEAD}"
+function export_images_to_promote() {
+  local RELEASE_TAG="${1:?release tag required}"
+  local HEAD_REF="${2:-HEAD}"
 
-  local DIGEST
-  if DIGEST=$(find_image_to_promote "${RELEASE_TAG}" "${TAG_SUFFIX}" "${HEAD_REF}"); then
-    echo "Image to promote: ${DIGEST}"
-  else
-    DIGEST=""
-    echo "No image to promote: it has to be built."
+  local BASE="" GUI=""
+  if ! BASE=$(find_image_to_promote "${RELEASE_TAG}" "" "${HEAD_REF}"); then
+    BASE=""
+  elif ! GUI=$(find_image_to_promote "${RELEASE_TAG}" "gui" "${HEAD_REF}" "${BASE}"); then
+    GUI=""
   fi
 
-  echo "${OUTPUT_ID}=${DIGEST}" >>"${GITHUB_OUTPUT}"
+  echo "Base image to promote: ${BASE:-none, it has to be built}"
+  echo "SaltGUI image to promote: ${GUI:-none, it has to be built}"
+
+  echo "base=${BASE}" >>"${GITHUB_OUTPUT}"
+  echo "gui=${GUI}" >>"${GITHUB_OUTPUT}"
 }
 
 #---  FUNCTION  -------------------------------------------------------------------------------------------------------

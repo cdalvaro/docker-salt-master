@@ -163,8 +163,7 @@ jobs:
           TAG_NAME: "${{ github.event.release.tag_name }}"
         run: |
           source .github/workflows/ci_tools.sh
-          export_image_to_promote base "${TAG_NAME}" ""
-          export_image_to_promote gui "${TAG_NAME}" "gui"
+          export_images_to_promote "${TAG_NAME}"
 
       - name: Promote Base Image
         if: steps.promote.outputs.base != ''
@@ -197,9 +196,9 @@ jobs:
           push: true
           tags: ${{ needs.metadata.outputs.tags }}
 
-      # The SaltGUI image is only promoted with its base image
+      # The SaltGUI image is only promoted with the base image it was built on
       - name: Promote SaltGUI Image
-        if: steps.promote.outputs.base != '' && steps.promote.outputs.gui != ''
+        if: steps.promote.outputs.gui != ''
         env:
           DIGEST: "${{ steps.promote.outputs.gui }}"
           TAGS: "${{ needs.metadata.outputs.tags_gui }}"
@@ -208,7 +207,7 @@ jobs:
           promote_image "${DIGEST}" "${TAGS}"
 
       - name: Build and Publish SaltGUI Image
-        if: steps.promote.outputs.base == '' || steps.promote.outputs.gui == ''
+        if: steps.promote.outputs.gui == ''
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
