@@ -4,6 +4,7 @@ Checks:
 
 - **Built-in minion running** - Starts the container with `SALT_MINION_ENABLED=True` and verifies that:
   - The `salt-minion` process is running inside the container.
+  - The minion does not change the address of its master after starting. With `localhost` as its master, it started with `::1` where the container has IPv6, and it took about 50 seconds to connect.
   - `test.version` returns the expected Salt version for the minion.
 
 - **Built-in minion with signed keys** - Starts the container with `SALT_MINION_ENABLED=True`, `SALT_MASTER_SIGN_PUBKEY=true` (in lowercase, as Docker Compose passes an unquoted `True`), `SALT_MASTER_USE_PUBKEY_SIGNATURE=True`, and a mounted empty keys directory, and verifies that:
