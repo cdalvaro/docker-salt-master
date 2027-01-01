@@ -272,6 +272,39 @@ function promote_image() {
 }
 
 #---  FUNCTION  -------------------------------------------------------------------------------------------------------
+#          NAME:  publish_image
+#   DESCRIPTION:  Publish a multi-platform image from the images of each platform,
+#                 which the build jobs have pushed by digest to the first registry.
+#                 One image index is pushed with all the tags, so the image has the same digest in all the registries,
+#                 as a release requires to promote it.
+#     ARGUMENTS:
+#             1:  The tags of the image, as a comma-separated list of image references.
+#             2:  The image: base or gui.
+#             3:  The directory with the digests: <directory>/digests-<architecture>/<image>.
+#----------------------------------------------------------------------------------------------------------------------
+function publish_image() {
+  local TAGS="${1:?image tags required}"
+  local IMAGE="${2:?image required}"
+  local DIGESTS_DIR="${3:?digests directory required}"
+
+  local args=() tag arch digest
+  for tag in ${TAGS//,/ }; do
+    args+=(--tag "${tag}")
+  done
+  for arch in ${ARCHITECTURES}; do
+    if ! digest=$(cat "${DIGESTS_DIR}/digests-${arch}/${IMAGE}") || [[ ! "${digest}" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+      echo "The digest of the ${IMAGE} image for ${arch} is not valid: '${digest}'." >&2
+      return 1
+    fi
+    echo "${IMAGE} image for ${arch}: ${IMAGE_NAME}@${digest}"
+    args+=("${IMAGE_NAME}@${digest}")
+  done
+
+  docker buildx imagetools create \
+    --annotation "index:org.opencontainers.image.description=https://github.com/${GITHUB_REPOSITORY}" "${args[@]}"
+}
+
+#---  FUNCTION  -------------------------------------------------------------------------------------------------------
 #          NAME:  check_image_revision_reset
 #   DESCRIPTION:  Ensure IMAGE_REVISION is reset to an empty string whenever a
 #                 VERSION file is bumped. A Salt version bump starts a new image

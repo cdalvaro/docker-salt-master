@@ -127,11 +127,9 @@ jobs:
             type=docker,dest=${{ runner.temp }}/images/base.tar
             type=oci,dest=${{ runner.temp }}/base-image,tar=false
           tags: ${{ env.IMAGE_NAME }}
-          # A pull request reads its own cache and the one that main exports for all the platforms (see publish.yml).
-          # It exports one scope per platform: a scope only keeps the cache of the last build exported to it.
-          cache-from: |
-            type=gha,scope=base-${{ matrix.arch }}
-            type=gha,scope=base
+          # A pull request reads its own cache and the one that main exports (see publish.yml), which has the same name.
+          # There is one scope per platform: a scope only keeps the cache of the last build exported to it.
+          cache-from: type=gha,scope=base-${{ matrix.arch }}
           cache-to: type=gha,mode=max,scope=base-${{ matrix.arch }}
 
       - name: Build docker-salt-master Base Image without the Cache
