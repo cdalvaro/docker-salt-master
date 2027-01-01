@@ -8,16 +8,17 @@ on:
   push:
     branches:
       - main
-    paths-ignore:
-      - "**/*.md"
-      - "docs/**"
-      - "social/**"
-      - ".editorconfig"
-      - ".gitignore"
-      - ".shellcheckrc"
-      - "compose.yml"
-      - "LICENSE"
-      - "Makefile"
+    # Only the files that decide the content or the tags of the images publish a new one
+    paths:
+      - Dockerfile
+      - Dockerfile.gui
+      - .dockerignore
+      - entrypoint.sh
+      - assets/**
+      - VERSION
+      - VERSION_LTS
+      - .github/workflows/publish.yml
+      - .github/workflows/ci_tools.sh
   release:
     types:
       - published
