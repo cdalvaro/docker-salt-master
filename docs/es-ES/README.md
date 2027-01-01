@@ -29,7 +29,7 @@ Para otros métodos de instalación de `salt-master`, por favor consulta la [gu�
 Todas las imágenes están disponibles en el [Registro de Contenedores de GitHub](https://github.com/cdalvaro/docker-salt-master/pkgs/container/docker-salt-master) y es el método recomendado para la instalación.
 
 ```sh
-docker pull ghcr.io/cdalvaro/docker-salt-master:3008.7_19
+docker pull ghcr.io/cdalvaro/docker-salt-master:3008.7_20
 ```
 
 También puedes obtener la imagen `latest`, que se construye a partir del repositorio `HEAD`.
@@ -51,7 +51,7 @@ Estas imágenes están también disponibles en:
 La versión LTS (Long Term Support) actual de Salt también está disponible mediante la etiqueta de versión explícita.
 
 ```sh
-docker pull ghcr.io/cdalvaro/docker-salt-master:3008.7_19
+docker pull ghcr.io/cdalvaro/docker-salt-master:3008.7_20
 ```
 
 También existe una etiqueta específica que sigue la última versión LTS: `ghcr.io/cdalvaro/docker-salt-master:lts`
@@ -64,12 +64,12 @@ También existe una etiqueta específica que sigue la última versión LTS: `ghc
 #### Tags Disponibles
 
 - `latest`
-- `3008.7_19`, `lts`
+- `3008.7_20`, `lts`
 
 Todas las versiones tienen su compañera con SaltGUI:
 
 - `latest-gui`
-- `3008.7_19-gui`, `lts-gui`
+- `3008.7_20-gui`, `lts-gui`
 
 ### Construir Desde la Fuente
 
@@ -516,6 +516,9 @@ y montarlo en `/home/salt/data/minion_config/`.
 
 El id por defecto del minion es `builtin.minion`.
 Pero puedes cambiarlo estableciendo la variable de entorno `SALT_MINION_ID`.
+
+El id no puede ser el nombre de un archivo o directorio que el master guarda en `keys/`, como `minions`, `ssh`,
+`generated` o `master.pem`. El contenedor no arranca con uno de esos.
 
 El nivel de los logs del minion es el mismo que el del master,
 y puedes establecerlos usando las variables de entorno `SALT_LOG_LEVEL` y `SALT_LEVEL_LOGFILE`.

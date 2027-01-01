@@ -32,7 +32,7 @@ Automated builds of the image are available on
 the recommended method of installation.
 
 ```sh
-docker pull ghcr.io/cdalvaro/docker-salt-master:3008.7_19
+docker pull ghcr.io/cdalvaro/docker-salt-master:3008.7_20
 ```
 
 You can also pull the `latest` tag, which is built from the repository `HEAD`
@@ -54,7 +54,7 @@ These images are also available from:
 The current LTS (Long Term Support) Salt version is also available through the explicit version tag.
 
 ```sh
-docker pull ghcr.io/cdalvaro/docker-salt-master:3008.7_19
+docker pull ghcr.io/cdalvaro/docker-salt-master:3008.7_20
 ```
 
 There is also a specific tag that tracks the latest LTS version: `ghcr.io/cdalvaro/docker-salt-master:lts`
@@ -67,12 +67,12 @@ There is also a specific tag that tracks the latest LTS version: `ghcr.io/cdalva
 #### Available Tags
 
 - `latest`
-- `3008.7_19`, `lts`
+- `3008.7_20`, `lts`
 
 All versions have their SaltGUI counterparts:
 
 - `latest-gui`
-- `3008.7_19-gui`, `lts-gui`
+- `3008.7_20-gui`, `lts-gui`
 
 ### Build From Source
 
@@ -544,6 +544,9 @@ and mount it into `/home/salt/data/minion_config/`.
 
 The default id of the minion is `builtin.minion`.
 But you can change it by setting the environment variable `SALT_MINION_ID`.
+
+The id can not be the name of a file or a directory that the master keeps in `keys/`, like `minions`, `ssh`,
+`generated` or `master.pem`. The container does not start with one of those.
 
 Log levels are the same as the master,
 and you can set them by using the `SALT_LOG_LEVEL` and `SALT_LEVEL_LOGFILE` environment variables.
