@@ -307,16 +307,12 @@ jobs:
           docker image inspect --format '{{ index .RepoTags 0 }}: {{ .Architecture }}' "${IMAGE_NAME}"
           "${SCRIPT}"
 
-  # Test (…) are required checks of main. They keep their names, and they fail when any suite fails.
-  # A job can not wait for a part of a matrix, so both report the result of the suites of all the platforms.
+  # Test is a required check of main. It fails when any suite of any platform fails.
   test:
-    name: Test (${{ matrix.os }})
+    name: Test
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     needs: test-suite
-    strategy:
-      matrix:
-        os: [ubuntu-24.04, ubuntu-24.04-arm]
     steps:
       - name: Check the Test Suites
         env:
