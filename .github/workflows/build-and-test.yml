@@ -120,8 +120,9 @@ jobs:
             SALT_VERSION=${{ needs.metadata.outputs.salt_version }}
           push: true
           tags: ${{ env.IMAGE_NAME }}
-          cache-from: type=gha,scope=build-and-test-base
-          cache-to: type=gha,mode=max,scope=build-and-test-base
+          # Same scopes as publish.yml: a pull request reads its own cache and, when it has none, the one of main
+          cache-from: type=gha,scope=base
+          cache-to: type=gha,mode=max,scope=base
 
       - name: Build docker-salt-master SaltGUI Image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -133,8 +134,8 @@ jobs:
             BASE_TAG=${{ env.BASE_TAG }}
           push: true
           tags: ${{ env.IMAGE_NAME }}-gui
-          cache-from: type=gha,scope=build-and-test-gui
-          cache-to: type=gha,mode=max,scope=build-and-test-gui
+          cache-from: type=gha,scope=gui
+          cache-to: type=gha,mode=max,scope=gui
 
       - name: Stop Docker Registry
         run: docker stop registry

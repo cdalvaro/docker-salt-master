@@ -108,8 +108,8 @@ jobs:
             VCS_REF=${{ needs.metadata.outputs.vcs_ref }}
             BUILD_DATE=${{ needs.metadata.outputs.created_on }}
             SALT_VERSION=${{ needs.metadata.outputs.salt_version }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max,ignore-error=true
+          # Read only: this build is just for linux/amd64, and exporting it would replace the multi-platform cache
+          cache-from: type=gha,scope=base
           pull: true
           load: true
           tags: ghcr.io/${{ github.repository }}:${{ github.sha }}

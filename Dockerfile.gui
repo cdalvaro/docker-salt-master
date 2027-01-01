@@ -3,11 +3,6 @@ ARG BASE_TAG=latest
 
 FROM ${BASE_IMAGE}:${BASE_TAG}
 
-ARG BASE_IMAGE
-ARG BASE_TAG
-ARG BUILD_DATE
-ARG VCS_REF
-
 ENV SALTGUI_VERSION="1.35.1"
 ARG SALTGUI_SHA256="d83a0b1ee1c85275c79c913e284a0edb98a5e77653c0380b798f6a6e74cd1615"
 
@@ -19,6 +14,13 @@ RUN bash ${SALT_BUILD_DIR}/install-gui.sh
 
 WORKDIR ${SALT_HOME}
 RUN rm -rf "${SALT_BUILD_DIR:?}"
+
+# Build metadata. These values change on every build, and a new value invalidates the build cache
+# of every instruction below its declaration, so they are declared after the last RUN.
+ARG BASE_IMAGE
+ARG BASE_TAG
+ARG BUILD_DATE
+ARG VCS_REF
 
 LABEL org.opencontainers.image.title="Dockerized Salt Master with SaltGUI"
 LABEL org.opencontainers.image.description="salt-master ${SALT_VERSION} containerized with SaltGUI"

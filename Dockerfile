@@ -3,13 +3,9 @@ FROM ghcr.io/astral-sh/uv:0.12.19@sha256:04d046b13e60d6bcec73cbc5e1cad25d680dea9
 FROM public.ecr.aws/docker/library/ubuntu:resolute-20261123@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
 
 ARG SALT_VERSION
-ARG BUILD_DATE
-ARG VCS_REF
 
 # https://github.com/saltstack/salt/releases
 ENV SALT_VERSION=${SALT_VERSION}
-ENV IMAGE_REVISION="_18"
-ENV IMAGE_VERSION="${SALT_VERSION}${IMAGE_REVISION}"
 
 ENV SALT_EXPORTER_VERSION="0.14.1"
 ARG SALT_EXPORTER_TARGZ_AMD64_SHA256="3a7d2424aa1236d14c20d0267b1fcf6ee967b09d344ad31aa54400ab4ce1afe6"
@@ -82,6 +78,15 @@ RUN chmod 755 /sbin/entrypoint.sh
 # Shared resources
 EXPOSE 4505 4506 8000 2112
 RUN mkdir -p "${SALT_BASE_DIR}" "${SALT_FORMULAS_DIR}" "${SALT_KEYS_DIR}" "${SALT_CONFS_DIR}" "${SALT_LOGS_DIR}" "${SALT_SSH_DIR}"
+
+# Build metadata. BUILD_DATE and VCS_REF change on every build, and IMAGE_REVISION on every image revision.
+# A new value invalidates the build cache of every instruction below its declaration,
+# so they are declared after the last RUN to reuse the layers above.
+ARG BUILD_DATE
+ARG VCS_REF
+
+ENV IMAGE_REVISION="_19"
+ENV IMAGE_VERSION="${SALT_VERSION}${IMAGE_REVISION}"
 
 LABEL org.opencontainers.image.title="Dockerized Salt Master"
 LABEL org.opencontainers.image.description="salt-master ${SALT_VERSION} containerized"
