@@ -109,7 +109,11 @@ jobs:
             --volume ${REGISTRY_PATH}:/var/lib/registry \
             --name registry registry:2
 
+      # The cache is only an optimization. It can keep the entry of a layer whose content is gone,
+      # and then the build fails when it needs that layer. In that case, the image is built again without it.
       - name: Build docker-salt-master Base Image
+        id: base
+        continue-on-error: true
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           file: ./Dockerfile
@@ -124,7 +128,23 @@ jobs:
           cache-from: type=gha,scope=base
           cache-to: type=gha,mode=max,scope=base
 
+      - name: Build docker-salt-master Base Image without the Cache
+        if: steps.base.outcome == 'failure'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          file: ./Dockerfile
+          platforms: linux/amd64,linux/arm64
+          build-args: |
+            VCS_REF=${{ needs.metadata.outputs.vcs_ref }}
+            BUILD_DATE=${{ needs.metadata.outputs.created_on }}
+            SALT_VERSION=${{ needs.metadata.outputs.salt_version }}
+          push: true
+          tags: ${{ env.IMAGE_NAME }}
+          no-cache: true
+
       - name: Build docker-salt-master SaltGUI Image
+        id: gui
+        continue-on-error: true
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           file: ./Dockerfile.gui
@@ -136,6 +156,19 @@ jobs:
           tags: ${{ env.IMAGE_NAME }}-gui
           cache-from: type=gha,scope=gui
           cache-to: type=gha,mode=max,scope=gui
+
+      - name: Build docker-salt-master SaltGUI Image without the Cache
+        if: steps.gui.outcome == 'failure'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          file: ./Dockerfile.gui
+          platforms: linux/amd64,linux/arm64
+          build-args: |
+            BASE_IMAGE=${{ env.BASE_IMAGE }}
+            BASE_TAG=${{ env.BASE_TAG }}
+          push: true
+          tags: ${{ env.IMAGE_NAME }}-gui
+          no-cache: true
 
       - name: Stop Docker Registry
         run: docker stop registry
