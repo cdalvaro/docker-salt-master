@@ -131,3 +131,20 @@ salt "${SALT_MINION_ID}" test.ping || error "salt-minion test.ping with keys fro
 ok "salt-minion test.ping with keys from secrets"
 
 sudo rm -rf "${SECRETS_DIR}"
+
+echo "==> Stopping previous container ..."
+cleanup || error "Unable to stop previour container"
+
+# Ids that are the name of a file or a directory that the master keeps in the keys directory.
+# The container must exit with them. It has the name that cleanup removes, in case it keeps running.
+echo "==> Checking the reserved ids are rejected ..."
+for reserved_id in minions ssh generated master.pem master_sign.pub master_pubkey_signature; do
+  status=0
+  output="$(timeout 60 docker run --rm --name "${CONTAINER_NAME}" --platform "${PLATFORM}" \
+    --env SALT_MINION_ENABLED=True --env SALT_MINION_ID="${reserved_id}" "${IMAGE_NAME}" 2>&1)" || status=$?
+  echo "${output}" | tail -n 1
+  [[ ${status} -eq 1 ]] || error "the id '${reserved_id}' is rejected (exit code: ${status})"
+  grep -q "Invalid SALT_MINION_ID '${reserved_id}': this name is reserved" <<<"${output}" ||
+    error "the id '${reserved_id}' is rejected with its error message"
+  ok "the id '${reserved_id}' is rejected"
+done

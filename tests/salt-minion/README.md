@@ -18,3 +18,6 @@ Checks:
 - **Built-in minion with keys from secrets** - Starts the container with `SALT_MINION_KEY_FILE` pointing to a key pair only readable by root, without mounting the keys directory, and verifies that:
   - The keys in `keys/<SALT_MINION_ID>/` match the secret.
   - `test.ping` returns `True` for the built-in minion.
+
+- **Reserved ids** - Starts the container with ids that are the name of a file or a directory that the master keeps in the keys directory (`minions`, `ssh`, `generated`, `master.pem`, `master_sign.pub` and `master_pubkey_signature`), and verifies that:
+  - The container exits with an error that says the id is reserved.

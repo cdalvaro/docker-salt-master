@@ -102,6 +102,10 @@ echo "==> Checking salt user permissions ..."
 docker-exec bash -c 'test $(stat -c "%U:%G" "${SALT_HOME}") = "${SALT_USER}:${SALT_USER}"' || error "salt home permissions"
 ok "salt home permissions"
 
+# The files that the image creates in the home directory. usermod does not change their owner with a custom PUID.
+HOME_FILES_OWNERS="$(docker-exec bash -c 'for f in /etc/skel/.[!.]*; do stat -c "%U:%G" "${SALT_HOME}/${f##*/}"; done | sort -u')"
+check_equal "${HOME_FILES_OWNERS}" "salt:salt" "salt home files owner"
+
 # Test salt PUID and PGID
 EXPECTED_PUID="$(id -u)"
 EXPECTED_PGID="$(id -g)"

@@ -80,6 +80,16 @@ function map_uidgid() {
     fi
 
     chown -h "${SALT_USER}:${SALT_USER}" "${SALT_HOME}"
+    # usermod has skipped these too: the files that the image creates in the home directory.
+    # Their owner does not affect the services, so a file that can not be changed (a read-only mount) is left as is.
+    local skel_file=
+    for skel_file in /etc/skel/.[!.]*; do
+      skel_file="${SALT_HOME}/${skel_file##*/}"
+      if [[ -f "${skel_file}" && ! -L "${skel_file}" ]]; then
+        chown "${SALT_USER}:${SALT_USER}" "${skel_file}" 2>/dev/null ||
+          log_warn "Unable to change the owner of '${skel_file}'"
+      fi
+    done
     find "${SALT_HOME}" \
       -not -path "${SALT_CONFS_DIR}*" \
       -not -path "${SALT_KEYS_DIR}*" \
@@ -797,9 +807,13 @@ function configure_salt_minion() {
     return 1
   fi
 
-  # The minion keys are stored in a directory with this name, next to the ones used by the master
+  # The minion keys are stored in a directory with this name, next to the ones used by the master.
+  # With the name of one of its directories, that directory ends up owned by root, and the master can not use it.
+  # With the name of one of its files, the directory can not be created.
   case "${SALT_MINION_ID}" in
-    . | gpgkeys | minions | minions_autosign | minions_denied | minions_pre | minions_rejected)
+    . | generated | gpgkeys | minions | minions_autosign | minions_denied | minions_pre | minions_rejected | ssh | \
+      master.pem | master.pub | "${SALT_MASTER_SIGN_KEY_NAME}.pem" | "${SALT_MASTER_SIGN_KEY_NAME}.pub" | \
+      "${SALT_MASTER_PUBKEY_SIGNATURE}")
       log_error "Invalid SALT_MINION_ID '${SALT_MINION_ID}': this name is reserved for the keys of the master."
       return 1
       ;;

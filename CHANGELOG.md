@@ -4,6 +4,11 @@ This file only reflects the changes that are made in this image.
 Please refer to the [Salt 3008.7 Release Notes](https://docs.saltproject.io/en/3008/topics/releases/3008.7.html)
 for the list of changes in SaltStack.
 
+**3008.7_20**
+
+- Reject more values of `SALT_MINION_ID` that are the name of a file or a directory of the keys of the master: `ssh`, `generated`, `master.pem`, `master.pub`, and the names of the signing key and of the signature. With `ssh`, the `salt` user lost access to the keys of `salt-ssh`; with `generated`, `app:gen-signed-keys` failed; and with the name of a file, the container did not start.
+- Fix the owner of `.profile`, `.bashrc` and `.bash_logout` in the home directory of the `salt` user when `PUID` or `PGID` are not `1000`.
+
 **3008.7_19**
 
 - Reuse the build cache when building the images. The build metadata (date, commit and image revision) was declared at the beginning of the `Dockerfile`, so every layer was built again on each build. The content of the image does not change.
