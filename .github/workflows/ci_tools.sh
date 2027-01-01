@@ -4,6 +4,20 @@ set -o errexit
 set -o pipefail
 set -o nounset
 
+# Files that decide the content or the tags of the published images.
+# Keep it in sync with the paths of the push event in publish.yml.
+IMAGE_PATHS=(
+  Dockerfile
+  Dockerfile.gui
+  .dockerignore
+  entrypoint.sh
+  assets
+  VERSION
+  VERSION_LTS
+  .github/workflows/publish.yml
+  .github/workflows/ci_tools.sh
+)
+
 #---  FUNCTION  -------------------------------------------------------------------------------------------------------
 #          NAME:  export_image_tags
 #   DESCRIPTION:  Prepare the tags for the Docker images.
@@ -92,6 +106,175 @@ function export_salt_version() {
   echo "Salt version: ${SALT_VERSION}"
 
   echo "${OUTPUT_ID}=${SALT_VERSION}" >> "${GITHUB_OUTPUT}"
+}
+
+#---  FUNCTION  -------------------------------------------------------------------------------------------------------
+#          NAME:  wait_for_main_build
+#   DESCRIPTION:  Wait until the publish workflow has no build of a commit pushed to main left to finish,
+#                 so a release of that commit can promote its images.
+#                 It never fails: when the builds can not be read or they take too long, the release goes on,
+#                 and it builds the images if it can not promote them.
+#     ARGUMENTS:
+#             1:  The commit sha.
+#             2:  The maximum number of seconds to wait (default: 2700).
+#             3:  The number of seconds between checks (default: 30).
+#----------------------------------------------------------------------------------------------------------------------
+function wait_for_main_build() {
+  local COMMIT="${1:?commit sha required}"
+  local TIMEOUT="${2:-2700}"
+  local INTERVAL="${3:-30}"
+
+  local unfinished elapsed=0
+  while true; do
+    if ! unfinished=$(gh api --method GET "repos/${GITHUB_REPOSITORY}/actions/workflows/publish.yml/runs" \
+      -f head_sha="${COMMIT}" -f event=push --jq '[.workflow_runs[] | select(.status != "completed")] | length'); then
+      echo "The builds of ${COMMIT} in main can not be read."
+      return 0
+    fi
+    if [[ "${unfinished}" == 0 ]]; then
+      echo "No build of ${COMMIT} in main is running."
+      return 0
+    fi
+    if ((elapsed >= TIMEOUT)); then
+      echo "The build of ${COMMIT} in main has not finished after ${elapsed} seconds."
+      return 0
+    fi
+    echo "Waiting for the build of ${COMMIT} in main ..."
+    sleep "${INTERVAL}"
+    elapsed=$((elapsed + INTERVAL))
+  done
+}
+
+#---  FUNCTION  -------------------------------------------------------------------------------------------------------
+#          NAME:  find_image_to_promote
+#   DESCRIPTION:  Look for the image published from main that is equivalent to the one of a release,
+#                 so the release can reuse it instead of building it again.
+#                 The image can be promoted when it is the same one in all the registries,
+#                 it has the version of the release, and no file that produces the image has changed
+#                 between the commit it was built from and the commit of the release.
+#                 An image built on top of another one must also contain the layers of the one that is promoted:
+#                 a build of main that fails after publishing the first image leaves the second one with the old base.
+#                 Print its digest. Otherwise, explain the reason and return an error.
+#     ARGUMENTS:
+#             1:  The release tag.
+#             2:  The tag suffix.
+#             3:  The git ref/sha of the release (default: HEAD).
+#             4:  The digest of the base image that is promoted, for an image built on top of it.
+#----------------------------------------------------------------------------------------------------------------------
+function find_image_to_promote() {
+  local RELEASE_TAG="${1:?release tag required}"
+  local TAG_SUFFIX="${2:-}"
+  local HEAD_REF="${3:-HEAD}"
+  local BASE_DIGEST="${4:-}"
+
+  local SOURCE_TAG="latest${TAG_SUFFIX:+-${TAG_SUFFIX}}"
+
+  local registry image digest DIGEST=""
+  for registry in "" ${EXTRA_REGISTRIES}; do
+    image="${registry:+${registry}/}${IMAGE_NAME}:${SOURCE_TAG}"
+    if ! digest=$(docker buildx imagetools inspect "${image}" --format '{{json .Manifest}}' | jq -er '.digest'); then
+      echo "${image} can not be read." >&2
+      return 1
+    fi
+    if [[ -n "${DIGEST}" && "${digest}" != "${DIGEST}" ]]; then
+      echo "${IMAGE_NAME}:${SOURCE_TAG} is not the same image in all the registries." >&2
+      return 1
+    fi
+    DIGEST="${digest}"
+  done
+
+  # A multi-platform image has one configuration per platform: all of them must have the same labels
+  local config labels
+  if ! config=$(docker buildx imagetools inspect "${IMAGE_NAME}@${DIGEST}" --format '{{json .Image}}') ||
+    ! labels=$(jq -ec '(if has("config") then [.] else [.[]] end)
+      | map(.config.Labels | [."org.opencontainers.image.version", ."org.opencontainers.image.revision"])
+      | unique | if length == 1 then .[0] else error("different labels") end' <<<"${config}"); then
+    echo "The labels of ${IMAGE_NAME}:${SOURCE_TAG} can not be read." >&2
+    return 1
+  fi
+
+  local version revision
+  version=$(jq -r '.[0] // ""' <<<"${labels}")
+  revision=$(jq -r '.[1] // ""' <<<"${labels}")
+
+  if [[ "${version}" != "${RELEASE_TAG}" ]]; then
+    echo "${IMAGE_NAME}:${SOURCE_TAG} has the version '${version}', not '${RELEASE_TAG}'." >&2
+    return 1
+  fi
+
+  if [[ ! "${revision}" =~ ^[0-9a-f]{7,40}$ ]] || ! git rev-parse --verify --quiet "${revision}^{commit}" >/dev/null; then
+    echo "${IMAGE_NAME}:${SOURCE_TAG} was built from an unknown commit: '${revision}'." >&2
+    return 1
+  fi
+
+  if ! git diff --quiet "${revision}" "${HEAD_REF}" -- "${IMAGE_PATHS[@]}"; then
+    echo "The files that produce the image have changed since ${IMAGE_NAME}:${SOURCE_TAG} was built (${revision})." >&2
+    return 1
+  fi
+
+  # The layers of an image start with the ones of its base image, in the same order, on every platform
+  if [[ -n "${BASE_DIGEST}" ]]; then
+    local base_config
+    if ! base_config=$(docker buildx imagetools inspect "${IMAGE_NAME}@${BASE_DIGEST}" --format '{{json .Image}}') ||
+      ! jq -es 'def platforms: if has("config") then {"": .} else . end;
+        (.[0] | platforms) as $base | (.[1] | platforms) as $image
+        | all($base | keys[]; . as $platform
+          | ($base[$platform].rootfs.diff_ids // []) as $layers
+          | ($layers | length) > 0
+            and ($image[$platform].rootfs.diff_ids // [])[:($layers | length)] == $layers)' \
+        <<<"${base_config} ${config}" >/dev/null; then
+      echo "${IMAGE_NAME}:${SOURCE_TAG} was not built on top of the base image that is promoted (${BASE_DIGEST})." >&2
+      return 1
+    fi
+  fi
+
+  echo "${IMAGE_NAME}:${SOURCE_TAG} (${DIGEST}) is version ${version}, built from ${revision}." >&2
+  echo "${DIGEST}"
+}
+
+#---  FUNCTION  -------------------------------------------------------------------------------------------------------
+#          NAME:  export_images_to_promote
+#   DESCRIPTION:  Export, as the GitHub output variables 'base' and 'gui', the digests of the published images
+#                 that a release can reuse. A value is empty when there is none, and that image has to be built.
+#                 The SaltGUI image is only reused with the base image it was built on.
+#     ARGUMENTS:
+#             1:  The release tag.
+#             2:  The git ref/sha of the release (default: HEAD).
+#----------------------------------------------------------------------------------------------------------------------
+function export_images_to_promote() {
+  local RELEASE_TAG="${1:?release tag required}"
+  local HEAD_REF="${2:-HEAD}"
+
+  local BASE="" GUI=""
+  if ! BASE=$(find_image_to_promote "${RELEASE_TAG}" "" "${HEAD_REF}"); then
+    BASE=""
+  elif ! GUI=$(find_image_to_promote "${RELEASE_TAG}" "gui" "${HEAD_REF}" "${BASE}"); then
+    GUI=""
+  fi
+
+  echo "Base image to promote: ${BASE:-none, it has to be built}"
+  echo "SaltGUI image to promote: ${GUI:-none, it has to be built}"
+
+  echo "base=${BASE}" >>"${GITHUB_OUTPUT}"
+  echo "gui=${GUI}" >>"${GITHUB_OUTPUT}"
+}
+
+#---  FUNCTION  -------------------------------------------------------------------------------------------------------
+#          NAME:  promote_image
+#   DESCRIPTION:  Add tags to an image that is already published, in each registry, without building it again.
+#     ARGUMENTS:
+#             1:  The digest of the image.
+#             2:  The tags to add, as a comma-separated list of image references.
+#----------------------------------------------------------------------------------------------------------------------
+function promote_image() {
+  local DIGEST="${1:?image digest required}"
+  local TAGS="${2:?image tags required}"
+
+  local tag
+  for tag in ${TAGS//,/ }; do
+    echo "Promoting ${tag%:*}@${DIGEST} to ${tag}"
+    docker buildx imagetools create --tag "${tag}" "${tag%:*}@${DIGEST}"
+  done
 }
 
 #---  FUNCTION  -------------------------------------------------------------------------------------------------------
