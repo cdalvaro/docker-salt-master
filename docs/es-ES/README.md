@@ -1,7 +1,11 @@
 # Salt Master Contenerizado
 
 <p align="center">
-  <img alt="Salt Master: en contenedor y listo para zarpar" src="/social/docker-salt-master-banner.svg">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="/social/docker-salt-master-banner-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="/social/docker-salt-master-banner-light.svg">
+    <img alt="Salt Master: cada grano en su sitio, desde un solo contenedor" src="/social/docker-salt-master-banner-light.svg">
+  </picture>
 </p>
 
 <p align="center">
